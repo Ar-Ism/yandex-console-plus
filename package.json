@@ -1,0 +1,12 @@
+{
+  "name": "metrics-plus",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs"
+  },
+  "config": {
+    "repo": "Ar-Ism/metrics-plus"
+  }
+}

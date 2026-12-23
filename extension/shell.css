@@ -1,0 +1,344 @@
+/* Оформление консоли. Шапка белая, на всю ширину, с линией снизу. Под ней меню и страница одного цвета,
+   между ними тонкая линия; блоки чуть темнее фона, без рамок.
+   Включает класс ymp-shell на <html>, ymp-acct ставится на страницах вне игры; без них всё остаётся как у Яндекса. */
+
+/* base фон, card блок, ctl кнопки и поля на фоне, fill кнопки и метки на блоке, field поля ввода на блоке, tint выбранное */
+body.g-root {
+  --pe-top: #ffffff; --pe-base: #fcfcfc; --pe-card: #f6f6f6; --pe-ctl: #efefef; --pe-fill: #ebebeb; --pe-fill-hover: #e2e2e2; --pe-field: #fcfcfc; --pe-line: #e9e9e9;
+  --pe-hover: #f4f4f4; --pe-active: #efefef; --pe-tint: #eaf1fb; --pe-text: #262626; --pe-sub: #696969; --pe-icon: #8f8f8f;
+  --pe-accent: #2d6bc9; --pe-accent-hover: #245cb1; --pe-accent-text: #2d6bc9; --pe-star: #dfa038;
+}
+.ymp-shell body.g-root {
+  --g-color-text-primary: var(--pe-text); --g-color-text-complementary: var(--pe-text); --g-color-text-secondary: var(--pe-sub); --g-color-text-hint: #949494;
+  --g-color-base-background: var(--pe-base); --g-color-line-generic: var(--pe-line); --g-color-base-generic: #e6e6e6;
+  --g-color-base-selection: var(--pe-tint); --g-color-base-selection-hover: #dbe6f6;
+  --g-color-text-link: var(--pe-accent-text); --g-color-text-link-hover: #1f4f99;
+  --g-color-base-brand: var(--pe-accent); --g-color-base-brand-hover: var(--pe-accent-hover); --g-color-text-brand-contrast: #ffffff;
+  --g-color-line-brand: var(--pe-accent); --g-color-text-brand: var(--pe-accent-text); --g-color-text-brand-heavy: var(--pe-accent-text);
+}
+body.g-root_theme_dark {
+  --pe-top: #202020; --pe-base: #1a1a1a; --pe-card: #242424; --pe-ctl: #2a2a2a; --pe-fill: #323232; --pe-fill-hover: #3c3c3c; --pe-field: #1c1c1c; --pe-line: #303030;
+  --pe-hover: #262626; --pe-active: #363636; --pe-tint: #273449; --pe-text: #e6e6e6; --pe-sub: #a3a3a3; --pe-icon: #8f8f8f;
+  --pe-accent: #3d70c6; --pe-accent-hover: #4b80d9; --pe-accent-text: #9abcf5; --pe-star: #d9a548;
+}
+.ymp-shell body.g-root_theme_dark {
+  --g-color-base-float: #2a2a2a; --g-color-base-generic: #363636; --g-color-text-hint: #808080;
+  --g-color-base-selection-hover: #30405a; --g-color-text-link-hover: #c4d7fb;
+}
+
+/* ---------- шапка: одна на всю консоль ---------- */
+/* высоту шапки консоль держит в --gn-top-alert-height: от неё считаются отступы меню и страниц */
+.ymp-shell body { --gn-top-alert-height: 48px !important; }
+.ymp-shell .gn-top-alert__wrapper { background-color: var(--pe-top) !important; border-color: transparent !important; box-shadow: none !important; }
+.ymp-shell .gn-top-alert__wrapper::after, .ymp-shell .topbar::after { display: none; }
+.ymp-shell .topbar { position: relative; height: 48px; min-height: 48px; box-sizing: border-box; padding: 0 20px 0 24px; gap: 4px; background-color: var(--pe-top) !important; border-bottom: 1px solid var(--pe-line) !important; box-shadow: none !important; }
+.ymp-shell .topbar .header-brand { flex: none; width: max-content; min-width: 0; margin-right: 20px; }
+.ymp-shell .topbar .brand-logo { display: block; width: auto; height: 22px; }
+.ymp-shell .topbar .g-button { --g-button-text-color: var(--pe-sub); --g-button-text-color-hover: var(--pe-text); --g-button-background-color: transparent; --g-button-background-color-hover: var(--pe-hover); --g-button-height: 28px; --g-button-border-radius: 7px; --g-button-padding: 10px; font-size: 13px; }
+.ymp-shell .topbar nav.g-flex { gap: 2px !important; }
+/* разделы консоли по центру шапки, пока там хватает места */
+.ymp-shell .topbar nav .g-button { --g-button-height: 32px; --g-button-padding: 16px; --g-button-border-radius: 8px; font-size: 14px; }
+@media (min-width: 1100px) { .ymp-shell .topbar nav:has([data-qa="nav-games"]) { position: absolute; left: 50%; transform: translateX(-50%); } .ymp-shell .topbar .header-context { margin-left: auto; } }
+.ymp-shell .topbar .g-button[aria-current] { --g-button-text-color: var(--pe-text); --g-button-text-color-hover: var(--pe-text); --g-button-background-color: var(--pe-active); --g-button-background-color-hover: var(--pe-active); font-weight: 500; }
+.ymp-shell .topbar .g-select-control { border-radius: 7px; }
+.ymp-shell .topbar .g-select-control:hover { background-color: var(--pe-hover); }
+.ymp-shell .topbar .g-select-control__button::before { border-color: transparent; }
+.ymp-shell .topbar .g-select-control__option-text { font-size: 13px; font-weight: 500; }
+.ymp-shell .topbar .header-actions { gap: 6px !important; }
+.ymp-shell .topbar .UserID-Wrapper { --user-id-size: 26px !important; }
+
+/* ---------- меню игры: один цвет со страницей ---------- */
+.ymp-shell .game-desktop-menu, .ymp-shell .game-desktop-menu [class*="gn-aside-header__aside"],
+.ymp-shell [class*="gn-aside-header__pane-container"] { background-color: var(--pe-base) !important; border-color: transparent !important; box-shadow: none !important; }
+.ymp-shell .game-desktop-menu [class*="gn-aside-header__aside"]::after, .ymp-shell .game-desktop-menu [class*="gn-aside-header__aside"]::before,
+.ymp-shell .game-desktop-menu [class*="scroll-divider"], .ymp-shell .game-desktop-menu [class*="with-scrollbar"]::before, .ymp-shell .game-desktop-menu [class*="with-scrollbar"]::after { background: none !important; border-color: transparent !important; }
+.ymp-shell .game-desktop-menu [data-gn-aside-divider] { display: none; }
+
+/* ---------- рабочая область ---------- */
+/* консоль сама ставит фокус на страницу целиком, и Chrome обводил её чёрной рамкой */
+.ymp-shell main:focus { outline: 0; }
+.ymp-shell main:is(.game-page, .page) {
+  flex: 1 1 0; min-width: 0; max-width: none; min-height: calc(100vh - 48px); box-sizing: border-box; padding: 28px 40px 64px; background: var(--pe-base); border-left: 1px solid var(--pe-line);
+  --g-text-body-1-font-size: 15px; --g-text-body-1-line-height: 22px;
+}
+.ymp-shell main:is(.game-page, .page) > * { width: 100%; max-width: 1440px; margin-inline: auto; box-sizing: border-box; }
+.ymp-shell main h1.page-title { font-size: 24px; line-height: 32px; font-weight: 600; }
+.ymp-shell main .g-text_variant_subheader-3, .ymp-shell main .g-text_variant_subheader-2 { font-size: 16px; line-height: 24px; font-weight: 600; }
+
+/* вне игры левого меню нет, страница стоит по центру */
+.ymp-acct .account-content { background: var(--pe-base); }
+.ymp-acct main.page { width: auto; min-height: calc(100vh - 48px); border-left: 0; }
+.ymp-acct .account-footer { display: none; }
+
+/* ---------- кнопки ---------- */
+.ymp-shell main :is(.g-button_view_outlined, .g-button_view_normal) { --g-button-border-width: 0px; }
+.ymp-shell main :is(.g-button_view_outlined, .g-button_view_normal)::before { border-color: transparent; }
+.ymp-shell main :is(.g-button_view_outlined, .g-button_view_normal):not(.g-button_disabled) { --g-button-background-color: var(--pe-ctl); --g-button-background-color-hover: var(--pe-fill-hover); }
+
+/* ---------- поля: залиты фоном, рамка только в фокусе и при ошибке ---------- */
+.ymp-shell main :is(.g-text-input:not([class*="_error"]), .g-text-area:not([class*="_error"])) > [class$="__content"] { border-color: transparent; background-color: var(--pe-ctl); }
+.ymp-shell main :is(.g-text-input, .g-text-area):not([class*="_error"]) > [class$="__content"]:focus-within { border-color: var(--pe-accent); }
+.ymp-shell main .g-select-control:not(.g-select-control_disabled) { background-color: var(--pe-ctl); border-radius: 6px; }
+.ymp-shell main .g-select-control:not([class*="_error"]) .g-select-control__button::before { border-color: transparent; }
+.ymp-shell main .g-select-control__button:focus-visible::before { border-color: var(--pe-accent); }
+.ymp-shell main .g-segmented-radio-group { padding: 0; border-radius: 8px; background-color: var(--pe-fill); }
+.ymp-shell main .g-segmented-radio-group__option::before, .ymp-shell main .g-segmented-radio-group__option::after { border-color: transparent !important; }
+.ymp-shell main :is(.g-segmented-radio-group__option_checked, .g-segmented-radio-group__option_checked .g-segmented-radio-group__option-text) { color: var(--pe-text) !important; font-weight: 500; }
+.ymp-shell main .g-segmented-radio-group__option_checked::after { inset: 2px; border: 0 !important; border-radius: 6px; background-color: var(--pe-base); box-shadow: 0 1px 2px #0000001a; }
+.ymp-shell .g-root_theme_dark main .g-segmented-radio-group__option_checked::after { background-color: #474747; }
+.ymp-shell main .g-label_theme_normal { background-color: var(--pe-fill); color: var(--pe-text); }
+
+/* ---------- блоки: чуть темнее фона ---------- */
+.ymp-shell main .g-card_theme_normal,
+.ymp-shell main .published-page > section,
+.ymp-shell main .section-content,
+.ymp-shell main .game-ads-section,
+.ymp-shell main .game-ads-cards,
+.ymp-shell main .reviews-summary,
+.ymp-shell main [data-qa="reviews-results"] > .g-flex:has(> .reviews-item),
+.ymp-shell main [data-qa="reviews-results"] > .g-flex > .g-flex:has(> .reviews-item),
+.ymp-shell main .g-flex:has(> .g-card > .game-regions-group-header),
+.ymp-shell main .promotion-guide-section,
+.ymp-shell main div:has(> .gt-table),
+.ymp-shell main .g-placeholder-container[class*="direction_row"] { background-color: var(--pe-card); border: 0; border-radius: 16px; box-sizing: border-box; }
+/* внутри блока кнопки и метки темнее его, а поля ввода светлее */
+.ymp-shell main :is(.g-card_theme_normal, .published-page > section, .section-content, .game-ads-section, .reviews-item, .promotion-guide-section, .gt-table) :is(.g-button_view_outlined, .g-button_view_normal):not(.g-button_disabled) { --g-button-background-color: var(--pe-fill); }
+.ymp-shell main :is(.g-card_theme_normal, .section-content, .reviews-item) :is(.g-text-input__content, .g-text-area__content, .g-select-control:not(.g-select-control_disabled)) { background-color: var(--pe-field); }
+.ymp-shell main .section-content .g-card_theme_normal { background-color: var(--pe-field); border-radius: 12px; }
+.ymp-shell main .section-content .g-card_theme_normal :is(.g-text-input__content, .g-text-area__content, .g-select-control:not(.g-select-control_disabled), .g-button_view_outlined, .g-button_view_normal) { background-color: var(--pe-card); --g-button-background-color: var(--pe-card); }
+.ymp-shell main :is(.published-page > section, .section-content, .game-ads-section) { max-width: none; padding: 24px 28px; }
+.ymp-shell main :is(.published-page > section, .section-content) > :first-child { margin-top: 0; padding-top: 0; }
+
+/* ---------- панель управления ---------- */
+.ymp-shell main .panel-grid { gap: 16px; align-items: stretch; }
+.ymp-shell main .panel-grid .g-card { padding: 20px 24px !important; }
+.ymp-shell main .panel-grid .g-card > .g-flex { gap: 12px !important; }
+.ymp-shell main .panel-grid h2, .ymp-shell main .panel-grid h2 a { font-size: 14px; line-height: 20px; font-weight: 500; color: var(--pe-sub); }
+.ymp-shell main .panel-grid h2 a:hover { color: var(--pe-accent-text); }
+.ymp-shell main .panel-grid .g-text_variant_display-1 { font-size: 28px; line-height: 36px; font-weight: 600; }
+/* родные карточки нажимаются целиком */
+.ymp-shell main .panel-grid .g-card:has(.panel-widget-link):hover { background: var(--pe-ctl); }
+/* блок «Метрики» под ними: у каждой группы свой значок и цвет, главное число с графиком и строки */
+.ymp-t1 { --t: var(--y1); } .ymp-t2 { --t: var(--y2); } .ymp-t3 { --t: var(--y3); } .ymp-t4 { --t: var(--y4); } .ymp-t5 { --t: var(--y5); }
+.ymp-glyph { flex: none; width: 16px; height: 16px; fill: none; stroke: var(--pe-icon); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.ymp-tilei { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: color-mix(in srgb, var(--t) 16%, transparent); }
+.ymp-tilei .ymp-glyph { stroke: var(--t); stroke-width: 1.5; }
+.ymp-pulse > header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 12px 0; }
+.ymp-pulse > header h2 { font-size: 20px; line-height: 28px; font-weight: 600; }
+.ymp-pulse > header .ymp-seg { margin-left: auto; }
+.ymp-pgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.ymp-pcard { container-type: inline-size; padding: 14px 12px 12px; }
+.ymp .ymp-pcard .ymp-phead { display: inline-flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px 0 4px; margin-left: 8px; border-radius: 10px; font-size: 16px; font-weight: 600; }
+.ymp .ymp-pcard .ymp-phead:hover { background: var(--pe-fill); }
+.ymp-phead > svg { width: 14px; height: 14px; margin-left: -4px; fill: none; stroke: var(--pe-sub); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: transform .15s; }
+.ymp-phead:hover > svg { transform: translateX(2px); }
+.ymp .ymp-pcard .ymp-phero, .ymp-pcard .ymp-earn { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: end; gap: 20px; width: 100%; height: 108px; margin: 4px 0 8px; padding: 8px 12px 10px; border-radius: 10px; }
+.ymp .ymp-pcard .ymp-phero:hover { background: var(--pe-fill); }
+.ymp-esum { display: block; align-self: center; min-width: 0; }
+.ymp-esum > * { display: block; }
+.ymp-esum > .ymp-mwhen { display: flex; min-height: 24px; white-space: nowrap; }
+.ymp-esum p, .ymp-esum > .ymp-mut { min-height: 18px; }
+.ymp-ebig { min-height: 36px; font-size: 28px; line-height: 36px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ymp-ebig .ymp-mut { font-size: 20px; font-weight: 400; } .ymp-ebig .ymp-bone { margin-top: 10px; }
+.ymp-parea { display: block; height: 72px; }
+.ymp-spark { display: block; width: 100%; height: 100%; overflow: visible; fill: none; stroke: var(--t); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ymp-spark path { vector-effect: non-scaling-stroke; }
+.ymp-spark .ymp-fill { fill: var(--t); stroke: none; opacity: .1; }
+.ymp .ymp-pcard .ymp-prow { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto 56px; align-items: center; gap: 12px; width: 100%; min-height: 36px; padding: 4px 12px; border-radius: 8px; font-size: 14px; line-height: 20px; }
+.ymp .ymp-pcard .ymp-prow:hover { background: var(--pe-fill); }
+.ymp-prow:hover .ymp-glyph { stroke: var(--t); }
+.ymp-prow b { font-weight: 600; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ymp-prow b.ymp-mut { font-weight: 400; }
+.ymp-prow .ymp-d { text-align: right; }
+.ymp-prow .ymp-bone { justify-self: end; }
+/* доход по месяцам: слева сумма выбранного месяца, справа все месяцы столбиками */
+.ymp-earn .ymp-months { height: 88px; min-width: 0; }
+.ymp-earn .ymp-col { padding-top: 4px; }
+.ymp-earn .ymp-month { padding: 2px 0; }
+.ymp-earn .ymp-mname { margin-top: 4px; }
+.ymp .ymp-earn .ymp-month[aria-pressed=true] .ymp-col i, .ymp.ymp-earn .ymp-month[aria-pressed=true] .ymp-col i { background: var(--t, var(--y3)); }
+.ymp-earn .ymp-mwhen .ymp-icon:first-of-type { margin-left: auto; }
+.ymp-pcard .ymp-earn .ymp-mwhen { max-width: 230px; }
+.ymp-dash .ymp-earn { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); align-items: center; gap: 32px; min-height: 176px; margin-bottom: 16px; padding: 16px 20px 12px 24px; }
+.ymp-dash .ymp-earn .ymp-months { height: 160px; }
+.ymp-dash .ymp-earn .ymp-col { padding-top: 20px; }
+.ymp-dash .ymp-ebig { font-size: 32px; line-height: 40px; }
+.ymp-dash .ymp-mparts { margin-top: 10px; }
+@container (max-width: 460px) { .ymp .ymp-pcard .ymp-phero, .ymp-pcard .ymp-earn { grid-template-columns: minmax(0, 1fr); gap: 8px; height: auto; } }
+@media (max-width: 900px) { .ymp-pgrid { grid-template-columns: minmax(0, 1fr); } .ymp-dash .ymp-earn { grid-template-columns: minmax(0, 1fr); gap: 12px; } }
+.ymp-shell main .panel-grid .g-card:has(.panel-widget-link) { position: relative; }
+.ymp-shell main .panel-widget-link::after { content: ""; position: absolute; inset: 0; border-radius: 16px; }
+.ymp-shell main .panel-widget-action { position: relative; z-index: 1; }
+/* доли стран и платформ: список вместо полосы с легендой */
+.ymp-shell [data-qa^="distribution-"]:has(+ .ymp-dist) { position: absolute !important; inset: 0 24px auto 24px; height: 0 !important; overflow: hidden; visibility: hidden; }
+.ymp-dist { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px 48px; margin: 4px 0 0 !important; padding: 0; list-style: none; }
+.ymp-dist > li { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(40px, 1fr) 52px; align-items: center; gap: 12px; font-size: 14px; line-height: 20px; }
+.ymp-dist span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ymp-dist i { display: block; height: 6px; border-radius: 3px; background: var(--g-color-base-generic); overflow: hidden; }
+.ymp-dist i::before { content: ""; display: block; height: 100%; width: var(--p); min-width: 2px; border-radius: 3px; background: var(--y1); opacity: .75; }
+.ymp-dist b { font-weight: 500; text-align: right; }
+
+/* ---------- опубликованная версия ---------- */
+.ymp-shell main .published-page { display: grid !important; grid-template-columns: minmax(0, 1fr) 420px; grid-template-rows: auto auto auto 1fr; gap: 16px !important; align-items: start; }
+.ymp-shell main .published-page > * { grid-column: 1 / -1; }
+.ymp-shell main .published-page > [data-qa="published-summary"] { margin: -12px 0 4px; }
+.ymp-shell main .published-page > [data-qa="published-section-general"] { grid-column: 1; grid-row: 3 / span 2; height: 100%; }
+.ymp-shell main .published-page > :is([data-qa="published-section-features"], [data-qa="published-build"]) { grid-column: 2; height: 100%; }
+.ymp-shell main .published-page :is(h2, h3) { margin: 0; padding: 0; }
+.ymp-shell main .published-fields { gap: 0 !important; margin: 0; }
+.ymp-shell main .published-field { grid-template-columns: 170px minmax(0, 1fr); gap: 20px !important; padding: 8px 0; }
+.ymp-shell main .published-value { max-width: 70ch; }
+.ymp-shell main [data-qa="published-build"] { gap: 0 !important; }
+.ymp-shell main [data-qa="published-build"] > h2 { margin-bottom: 12px; }
+.ymp-shell main [data-qa="published-build"] .published-field { grid-template-columns: 120px minmax(0, 1fr); gap: 16px !important; }
+.ymp-shell main [data-qa="published-build"] .published-field .g-flex { flex-wrap: wrap; }
+.ymp-shell main [data-qa="published-section-features"] .published-field { grid-template-columns: minmax(0, 1fr) auto; }
+.ymp-shell main [data-qa="published-localization"] { display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 56px !important; align-items: start; }
+.ymp-shell main [data-qa="published-localization"] .published-field { grid-template-columns: minmax(0, 1fr); gap: 4px !important; padding: 10px 0; }
+.ymp-shell main [data-qa="published-localization"] > div { gap: 0 !important; }
+.ymp-shell main [data-qa="published-localization"] > div > h3 { padding-top: 10px; }
+
+/* ---------- черновик ---------- */
+.ymp-shell main .section-fields { gap: 16px !important; }
+.ymp-shell main .section-layout { gap: 32px !important; }
+.ymp-shell main .draft-language-toolbar { background: var(--pe-base); }
+.ymp-shell main footer.g-box { border-top: 0; background: var(--pe-base); box-shadow: 0 -10px 12px -2px var(--pe-base); z-index: 5; }
+
+/* ---------- отзывы: один лист, слева автор, справа текст ---------- */
+.ymp-shell main .reviews-screen { gap: 16px !important; }
+.ymp-shell main .reviews-summary { max-width: none; padding: 24px 28px; }
+.ymp-shell main .reviews-summary-layout { grid-template-columns: 252px minmax(0, 560px) !important; gap: 28px !important; align-items: center; }
+.ymp-shell main [data-qa="reviews-rating-value"] { font-size: 40px; line-height: 48px; font-weight: 600; }
+.ymp-shell main .reviews-stars, .ymp-shell main .reviews-stars svg { color: var(--pe-star); }
+.ymp-shell main .reviews-distribution .g-progress__item { background-color: var(--pe-star) !important; }
+.ymp-shell main [data-qa="reviews-results"] > .g-flex > .g-flex:has(> .reviews-item) { gap: 0 !important; padding: 4px 28px; }
+.ymp-shell main .reviews-item { padding: 22px 0 !important; border: 0; border-radius: 0; }
+.ymp-shell main .reviews-item + .reviews-item { border-top: 1px solid var(--pe-line); }
+.ymp-shell main .reviews-item > .g-flex { display: grid !important; grid-template-columns: 252px minmax(0, 1fr); gap: 0 28px !important; align-items: start; }
+.ymp-shell main .reviews-item > .g-flex > * { grid-column: 2; max-width: 880px; }
+.ymp-shell main .reviews-item > .g-flex > :not(:first-child):not(:last-child) { margin-bottom: 10px; }
+.ymp-shell main .reviews-item > .g-flex > :first-child { grid-column: 1; grid-row: 1 / span 12; align-items: flex-start !important; }
+.ymp-shell main .reviews-author { min-width: 0; gap: 2px !important; }
+.ymp-shell main .reviews-author > .g-text { font-size: 15px; line-height: 20px; overflow-wrap: anywhere; }
+.ymp-shell main .reviews-author .g-button { margin-left: -6px; }
+.ymp-shell main .reviews-author > .g-flex { flex-wrap: wrap; gap: 0 12px !important; }
+
+/* ответ разработчика: готовый на светлой подложке, форма ввода без неё, чтобы было видно само поле */
+.ymp-shell main .reviews-answer { border: 0; border-radius: 12px; background: var(--pe-field); }
+.ymp-shell main .reviews-answer-editor { padding: 6px 0 0; background: none; }
+
+/* ---------- страны и регионы: один список ---------- */
+.ymp-shell main .g-flex:has(> .g-card > .game-regions-group-header) { gap: 0 !important; padding: 8px 0; }
+.ymp-shell main .g-card:has(> .game-regions-group-header) { padding: 0 28px !important; background: none; border-radius: 0; }
+.ymp-shell main .g-card:has(> .game-regions-group-header) + .g-card { border-top: 1px solid var(--pe-line); }
+.ymp-shell main .game-regions-group-header { min-height: 0; height: auto; padding-block: 14px; }
+.ymp-shell main .game-regions-grid { padding: 2px 0 16px 26px; }
+.ymp-shell main .game-regions-group-header .g-text { font-size: 15px; font-weight: 500; }
+
+/* ---------- продвижение ---------- */
+.ymp-shell main .promotion-guide { display: grid; gap: 16px; }
+.ymp-shell main .promotion-guide-section { padding: 28px !important; }
+.ymp-shell main .promotion-guide h2 { font-size: 18px; line-height: 24px; font-weight: 600; }
+.ymp-shell main .promotion-step { border: 0; border-radius: 12px; }
+.ymp-shell main .promotion-faq { gap: 24px 48px; }
+.ymp-shell main .promotion-faq > article { padding: 0; background: none; }
+
+/* ---------- реклама ---------- */
+.ymp-shell main .game-ads-cards { gap: 40px; padding: 24px 28px; }
+.ymp-shell main .game-ads-cards > .g-card { padding: 0 !important; background: none; border-radius: 0; }
+
+/* ---------- A/B-тесты ---------- */
+.ymp-shell main .ab-audiences { gap: 16px; }
+.ymp-shell main .g-button_view_action[data-qa^="ab-create"]:not(.g-button_disabled) { --g-button-background-color: var(--pe-tint); --g-button-background-color-hover: var(--g-color-base-selection-hover); --g-button-text-color: var(--pe-accent-text); --g-button-text-color-hover: var(--pe-accent-text); }
+
+/* ---------- таблицы и встроенные инструменты ---------- */
+.ymp-shell main [data-qa="iap-search"] { max-width: 420px; }
+.ymp-shell main div:has(> .gt-table) { padding: 8px 20px; }
+.ymp-shell main .gt-table thead { background: none !important; }
+.ymp-shell main .gt-table th { color: var(--pe-sub); font-size: 13px; font-weight: 500; }
+.ymp-shell main .gt-table tbody tr:last-child td { border-bottom: 0; }
+/* строка под курсором: скруглённая плашка целиком, линии над ней и под ней прячутся */
+.ymp-shell main .gt-table tbody tr, .ymp-shell main .gt-table tbody tr:is(:hover, :focus-within) { background: none; }
+.ymp-shell main .gt-table tbody tr:hover > td { background-color: var(--pe-ctl); }
+.ymp-shell main .gt-table tbody tr:hover > td:first-child { border-radius: 12px 0 0 12px; }
+.ymp-shell main .gt-table tbody tr:hover > td:last-child { border-radius: 0 12px 12px 0; }
+.ymp-shell main .gt-table tbody tr:hover > td:only-child { border-radius: 12px; }
+.ymp-shell main .gt-table tbody :is(tr:hover, tr:hover + tr) > td { border-top-color: transparent !important; }
+.ymp-shell main .gt-table tbody :is(tr:hover, tr:has(+ tr:hover)) > td { border-bottom-color: transparent !important; }
+.ymp-shell main .build-history-row:not(tr) { border-radius: 12px; }
+/* меню «…» и подсказки */
+.ymp-shell .g-popup, .ymp-shell .g-popup > .g-menu { border-radius: 10px; }
+.ymp-shell .g-menu-item { border-radius: 6px; }
+.ymp-shell main .external-tool-frame { border: 0; border-radius: 16px; background: var(--pe-base); height: max(620px, calc(100vh - 260px)); }
+
+@media (max-width: 1280px) {
+  .ymp-shell main.game-page { padding-inline: 24px; }
+  .ymp-shell main .published-page { grid-template-columns: minmax(0, 1fr) 380px; }
+  .ymp-shell main [data-qa="published-build"] .published-field { grid-template-columns: minmax(0, 1fr); gap: 4px !important; }
+}
+@media (max-width: 1100px) {
+  .ymp-shell main .published-page { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  .ymp-shell main [data-qa="published-localization"], .ymp-shell main .reviews-summary-layout { grid-template-columns: minmax(0, 1fr) !important; }
+  .ymp-shell main .published-page > section { grid-column: 1 !important; grid-row: auto !important; }
+  .ymp-shell main .reviews-item > .g-flex { grid-template-columns: minmax(0, 1fr); }
+  .ymp-shell main .reviews-item > .g-flex > :first-child, .ymp-shell main .reviews-item > .g-flex > * { grid-column: 1; grid-row: auto; }
+  .ymp-shell main .ymp-dist { grid-auto-flow: row; grid-template-rows: none !important; }
+}
+
+/* ---------- список игр ---------- */
+.ymp-shell .games-page { gap: 16px !important; }
+.ymp-shell .games-page > header { gap: 4px !important; margin-bottom: 4px; }
+.ymp-shell .games-table table { display: grid; grid-template-columns: minmax(150px, 3fr) repeat(2, minmax(84px, 1fr)) minmax(130px, 1.5fr) 56px; }
+.ymp-shell.ymp-inc .games-table table { grid-template-columns: minmax(150px, 3fr) minmax(92px, 1fr) repeat(2, minmax(84px, 1fr)) minmax(130px, 1.5fr) 56px; }
+.ymp-shell .games-table :is(thead, tbody, tr) { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
+.ymp-shell .games-table :is(td, th) { display: flex; flex-direction: column; justify-content: center; width: auto !important; min-width: 0; padding: 10px 12px; box-sizing: border-box; }
+.ymp-shell .games-page > .g-flex:has(> .games-filters) { flex-wrap: wrap; }
+.ymp-shell .games-page .games-filters { flex: none; max-width: 100%; }
+.ymp-shell .games-table tbody td { border-top: 1px solid var(--pe-line) !important; }
+.ymp-shell .games-table th { align-items: flex-start; border-bottom: 0; text-align: left; white-space: normal; }
+.ymp-shell .games-table [colspan] { grid-column: 1 / -1; }
+.ymp-shell .games-table :is(td, th):first-child { padding-left: 24px; }
+.ymp-shell .games-table :is(td, th):last-child { padding-right: 20px; align-items: flex-end; }
+.ymp-shell .games-table .game-icon { --g-avatar-size: 40px; width: 40px; height: 40px; border-radius: 10px; overflow: hidden; }
+.ymp-shell .games-table .game-icon img { width: 40px; height: 40px; }
+.ymp-shell .games-table .game-title { min-width: 0; gap: 0 !important; }
+.ymp-shell .games-table .game-title a { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--pe-text); font-weight: 500; line-height: 20px; }
+.ymp-shell .games-table .gt-table__cell_id_status .g-flex { flex-flow: row wrap !important; align-items: center !important; gap: 4px !important; }
+
+/* ---------- финансы ---------- */
+.ymp-shell [data-qa="finance-module"] > p { margin-top: -12px; }
+.ymp-shell [data-qa="finance-income-table"] .g-avatar { --g-avatar-size: 40px; width: 40px; height: 40px; border-radius: 10px; overflow: hidden; }
+.ymp-shell [data-qa="finance-income-table"] .g-avatar img { width: 40px; height: 40px; }
+
+/* ---------- скрытый доход на страницах самой консоли ---------- */
+.ymp-hide [data-qa="finance-total-value"], .ymp-hide [data-qa="finance-income-table"] td:not(:first-child) { font-size: 0 !important; }
+.ymp-hide [data-qa="finance-total-value"]::after { content: "•••"; font-size: 28px; }
+.ymp-hide [data-qa="finance-income-table"] td:not(:first-child)::after { content: "•••"; font-size: 14px; color: var(--pe-sub); }
+
+/* ---------- рейтинг: одна и та же плашка в списке, и на панели управления ---------- */
+body.g-root { --rl: #f8e2df; --rlt: #a5352a; --rm: #f5ebcd; --rmt: #7a570a; --rg: #dbefdf; --rgt: #1f6b35; --rt: #27803f; }
+body.g-root_theme_dark { --rl: #46292a; --rlt: #f0a49c; --rm: #3f361f; --rmt: #e2c272; --rg: #203c2a; --rgt: #8bd3a0; --rt: #27803f; }
+html.ymp-flip *, html.ymp-flip *::before, html.ymp-flip *::after { transition: none !important; }
+.ymp-shell main .g-label[data-ymp-rate] { transition: none; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; min-width: 34px; height: 24px; padding: 0 7px; border-radius: 7px; font-size: 14px; line-height: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* у консоли текст внутри плашки прижат к левому краю своего блока */
+.ymp-shell main .g-label__text { justify-content: center; text-align: center; }
+.ymp-shell main .g-label[data-ymp-rate] .g-label__text { width: 100%; margin: 0; padding: 0; line-height: 24px; }
+.ymp-shell main .g-label[data-ymp-rate=low] { background: var(--rl); color: var(--rlt); }
+.ymp-shell main .g-label[data-ymp-rate=mid] { background: var(--rm); color: var(--rmt); }
+.ymp-shell main .g-label[data-ymp-rate=good] { background: var(--rg); color: var(--rgt); }
+.ymp-shell main .g-label[data-ymp-rate=top] { background: var(--rt); color: #fff; }
+.ymp-shell main .panel-grid .g-label:not([data-ymp-rate]) { min-width: 34px; padding: 0; background: none; text-align: center; }
+.ymp-shell main .g-label_theme_success { background: var(--rg); color: var(--rgt); }
+.ymp-shell main .g-avatar, .ymp-shell main .g-avatar__text { color: var(--pe-sub); }
+.ymp-shell main .gt-table tbody tr:hover .g-label_theme_normal:not([data-ymp-rate]) { background-color: var(--pe-fill-hover); }
+
+/* ---------- мелочи по всем разделам ---------- */
+/* место под полосу прокрутки есть всегда: страницы и шапка не прыгают вбок при переходах */
+html.ymp-shell { scrollbar-gutter: stable; }
+/* «Флаги» и «A/B-тесты флагов» это чужая белая страница внутри консоли: в тёмной теме затемняем её целиком */
+.ymp-shell .g-root_theme_dark iframe.external-tool-frame { filter: invert(.86) hue-rotate(180deg) brightness(1.06); }
+/* пройденные шаги в «Продвижении» были почти не видны */
+.ymp-shell main .promotion-step { opacity: 1 !important; }
+/* описание ближе к своему заголовку, чем к содержимому */
+.ymp-shell main .game-page > .g-flex > header.g-flex:has(> p), .ymp-shell main header.g-flex:has(> .g-flex > .g-flex > h1):has(> p) { gap: 6px !important; }
+.ymp-shell main header.g-flex:has(> p) > p { margin-bottom: 4px; }

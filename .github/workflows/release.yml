@@ -1,0 +1,19 @@
+name: Выпуск
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Метка совпадает с версией
+        run: test "v$(node -p "require('./extension/manifest.json').version")" = "$GITHUB_REF_NAME"
+      - run: node scripts/build.mjs
+      - run: for f in extension/*.js dist/*.js; do node --check "$f"; done
+      - name: Опубликовать
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/metrics-plus.zip dist/metrics-plus.user.js --title "Метрики+ ${GITHUB_REF_NAME#v}" --generate-notes

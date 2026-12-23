@@ -1,0 +1,372 @@
+/* Цвета линий: проверены на различимость в светлой и тёмной теме */
+body {
+  --y1: #3a74d0; --y2: #cf7a26; --y3: #12967c; --y4: #8466da; --y5: #c95787;
+  --ygood: #24704f; --ybad: #b83f42; --ygray: #a3a3a3; --yneg: #dd9293; --ypos: #7fbfa2;
+}
+body.g-root_theme_dark {
+  --y1: #6a98ee; --y2: #c98440; --y3: #3aa88e; --y4: #9580ea; --y5: #d3608a;
+  --ygood: #74c79f; --ybad: #f09a9a; --ygray: #858585; --yneg: #b86566; --ypos: #4d9273;
+}
+
+/* ---------- основа ---------- */
+.ymp, .ymp * { box-sizing: border-box; }
+.ymp { color: var(--g-color-text-primary); font-size: 14px; line-height: 20px; }
+.ymp h2, .ymp h3, .ymp p, .ymp ul { margin: 0; padding: 0; }
+.ymp h2 { font-size: 17px; line-height: 24px; font-weight: 600; }
+.ymp h3 { font-size: 15px; line-height: 20px; font-weight: 600; }
+.ymp button, button.ymp { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; text-align: left; }
+.ymp button:disabled { opacity: .45; cursor: default; }
+.ymp button, button.ymp { transition: background-color .15s, color .15s; }
+.ymp-mouse button.ymp:focus-visible, .ymp-mouse .ymp button:focus-visible, .ymp-mouse .ymp svg:focus-visible { outline: 0; }
+button.ymp:focus-visible, .ymp button:focus-visible, .ymp svg:focus-visible { outline: 2px solid var(--pe-accent, #2560c4); outline-offset: 1px; }
+.ymp-mut { color: var(--g-color-text-secondary); font-size: 13px; line-height: 18px; }
+.ymp .ymp-link { color: var(--g-color-text-link); font-size: 13px; line-height: 20px; white-space: nowrap; }
+.ymp .ymp-link:hover { text-decoration: underline; }
+.ymp-grow { flex: 1; min-width: 0; }
+.ymp-card { min-width: 0; border-radius: 16px; background: var(--pe-card); }
+.ymp .ymp-icon, button.ymp-icon.ymp { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; color: var(--g-color-text-secondary); }
+.ymp .ymp-icon:hover, button.ymp-icon.ymp:hover { background: var(--g-color-base-simple-hover); color: var(--g-color-text-primary); }
+.ymp-icon svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- левое меню ---------- */
+/* шире на 20px, чтобы самый длинный пункт помещался и жирным; свёрнутое меню (другая ширина в style) не трогаем */
+.ymp-navon .game-desktop-menu:has([data-gn-aside-panel][style*="236px"]) { --gn-aside-header-size: 256px !important; }
+.ymp-navon [data-gn-aside-panel][style*="236px"] { width: 256px !important; }
+.ymp-navon [data-gn-aside-current-container] > .g-list-legacy { flex: none !important; height: auto !important; min-height: 0 !important; }
+.ymp-navon [data-gn-aside-current-container] > .g-list-legacy .g-list-legacy__item:has([data-gn-composite-bar-item-id]) { display: none !important; }
+
+/* игра: картинка, название, номер */
+/* вместе с «Панелью управления» это одна плашка: вся нажимается и вся выделяется */
+.ymp-navon .game-identity { box-sizing: border-box; width: auto; margin: 12px 4px 0; padding: 12px 10px 8px !important; gap: 12px !important; border-radius: 12px 12px 0 0; background: var(--pe-card); cursor: pointer; }
+.ymp-navon .game-identity [data-qa=game-id] { cursor: default; }
+.ymp.ymp-nav { margin-top: -2px; }
+.ymp.ymp-nav button.ymp-nitem.ymp-nhome { height: 38px; padding-bottom: 4px; border-radius: 0 0 12px 12px; background: var(--pe-card); }
+.ymp-navon .game-desktop-menu:has(.ymp-nhome:hover, .game-identity:hover) :is(.game-identity, button.ymp-nhome) { background: var(--pe-active) !important; }
+.ymp-navon .game-desktop-menu:has(.ymp-nhome[aria-current]) :is(.game-identity, button.ymp-nhome) { background: var(--pe-active) !important; }
+.ymp-navon .game-identity .g-avatar { --g-avatar-size: 36px; width: 36px; height: 36px; border-radius: 9px; overflow: hidden; }
+.ymp-navon .game-identity .g-avatar img { width: 36px; height: 36px; }
+.ymp-navon .game-identity > .g-flex { gap: 2px !important; }
+.ymp-navon .game-identity [data-qa=game-title] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 14px; line-height: 18px; font-weight: 500; }
+.ymp-navon .game-identity .g-label { height: 18px; padding: 0; background: none; color: var(--pe-sub); }
+.ymp-navon .game-identity .g-label__text { margin: 0 2px 0 0; padding: 0; line-height: 18px; }
+.ymp-navon .game-identity .g-label__content { font-size: 12px; line-height: 18px; }
+/* под названием на всю ширину: скопировать ID и скопировать ссылку; те же кнопки в карточке свёрнутого меню */
+.ymp-navon .game-identity { flex-wrap: wrap; row-gap: 10px !important; }
+.ymp-navon .game-identity:has(> .ymp-ids) .g-flex:has(> [data-qa=game-id]) { display: none; }
+.ymp-ids { display: flex; flex: 0 0 100%; gap: 6px; cursor: default; }
+.ymp.ymp-ids button, .ymp .ymp-ids button { flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 6px; height: 30px; padding: 0 6px; border-radius: 8px; background: color-mix(in srgb, var(--pe-text) 7%, transparent); color: var(--pe-text); font-size: 13px; line-height: 18px; white-space: nowrap; font-variant-numeric: tabular-nums; cursor: pointer; }
+.ymp.ymp-ids button:hover, .ymp .ymp-ids button:hover { background: color-mix(in srgb, var(--pe-text) 14%, transparent); }
+.ymp-ids svg { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; opacity: .65; }
+.ymp-ids button:hover svg { opacity: 1; }
+.ymp.ymp-ids button.ymp-ok, .ymp .ymp-ids button.ymp-ok { color: var(--ygood); }
+.ymp-idcard { position: fixed; z-index: 100; box-sizing: border-box; width: 256px; padding: 12px; border-radius: 12px; background: var(--g-color-base-float); color: var(--g-color-text-primary); box-shadow: 0 0 0 1px var(--pe-line), 0 10px 32px #0000002e; }
+.g-root_theme_dark .ymp-idcard { box-shadow: 0 0 0 1px #444444, 0 10px 32px #00000080; }
+.ymp-idcard > b { display: block; margin: 0 2px 10px; font-size: 14px; line-height: 18px; font-weight: 500; }
+.ymp-small .game-identity-compact { cursor: pointer; }
+.ymp-small .game-identity-compact .g-avatar { border-radius: 8px; overflow: hidden; }
+.ymp-small .game-identity-compact:is(:hover, :focus-visible) .g-avatar { box-shadow: 0 0 0 2px var(--pe-base), 0 0 0 4px var(--pe-icon); }
+.ymp-small .game-identity-compact:focus { outline: none; }
+
+/* пункты: одна колонка значков, одна колонка подписей, выделение мягким цветом */
+.ymp-nav { display: flex; flex-direction: column; flex: none; gap: 2px; padding: 0 12px 16px; }
+.ymp .ymp-nitem, .ymp.ymp-nav button.ymp-nitem { display: flex; align-items: center; gap: 12px; height: 34px; padding: 0 10px; border-radius: 8px; line-height: 20px; }
+.ymp-nav .ymp-nitem:hover:not(:disabled) { background: color-mix(in srgb, var(--pe-text) var(--ymp-over, 5%), transparent); }
+.g-root_theme_dark .ymp-nav { --ymp-over: 8%; --ymp-here: 13%; }
+.ymp-nav .ymp-nitem[aria-current], .ymp-nav .ymp-nitem[aria-current]:hover { background: color-mix(in srgb, var(--pe-text) var(--ymp-here, 9%), transparent); font-weight: 500; }
+.ymp-nicon { flex: none; display: grid; place-items: center; width: 16px; height: 16px; color: var(--pe-icon); }
+.ymp-nitem[aria-current] .ymp-nicon { color: var(--pe-accent-text); }
+.ymp-nicon svg { width: 16px; height: 16px; color: inherit !important; }
+.ymp-nlabel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ymp-nbadge { flex: none; margin-left: auto; color: var(--pe-sub); font-size: 12px; line-height: 18px; font-weight: 400; }
+.ymp.ymp-nav button.ymp-ngroup { position: relative; margin-top: 14px; padding: 2px 28px 2px 10px; border-radius: 6px; color: var(--pe-sub); font-size: 12px; line-height: 18px; }
+.ymp-ngroup:hover { color: var(--pe-text); }
+.ymp-ngroup::after { content: ""; position: absolute; right: 13px; top: 7px; width: 5px; height: 5px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); }
+.ymp-ngroup[aria-expanded=true]::after { transform: rotate(45deg); top: 6px; opacity: 0; }
+.ymp-ngroup:hover::after, .ymp-ngroup:focus-visible::after { opacity: 1; }
+/* разделы метрик под пунктом «Метрики» */
+.ymp-nfold { flex: none; display: grid; margin-left: -6px; color: var(--pe-sub); }
+.ymp-nav .ymp-nitem:hover .ymp-nfold { color: var(--pe-text); }
+.ymp-nfold svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+[aria-expanded=false] > .ymp-nfold svg { transform: rotate(-90deg); }
+.ymp-nav .ymp-nin { font-weight: 500; } .ymp-nin .ymp-nicon { color: var(--pe-accent-text); }
+.ymp-nfold svg { transition: transform .22s cubic-bezier(.2, 0, 0, 1); }
+/* список раскрывается сам по себе: всё, что выше, стоит на месте, остальное плавно съезжает */
+.ymp-nsub { display: grid; grid-template-rows: 0fr; flex: none; margin-top: -2px; opacity: 0; visibility: hidden; transition: grid-template-rows .22s cubic-bezier(.2, 0, 0, 1), opacity .16s, visibility 0s .22s; }
+.ymp-nsub.ymp-open { grid-template-rows: 1fr; opacity: 1; visibility: visible; transition: grid-template-rows .22s cubic-bezier(.2, 0, 0, 1), opacity .22s; }
+.ymp-nsub > div { display: flex; flex-direction: column; gap: 2px; min-height: 0; padding-left: 28px; overflow: hidden; }
+.ymp-nsub > div > :first-child { margin-top: 2px !important; }
+.ymp.ymp-nav .ymp-nsub button.ymp-nitem { position: relative; flex: none; height: 30px; font-size: 13px; }
+.ymp.ymp-nav .ymp-nsub button.ymp-nitem:not([aria-current]) { color: var(--pe-sub); }
+.ymp.ymp-nav .ymp-nsub button.ymp-nitem:hover { color: var(--pe-text); }
+.ymp-nsub button.ymp-nitem:focus-visible { outline-offset: -2px; }
+/* линия идёт от «Метрик» и поворачивает к последнему пункту */
+.ymp-nsub button::before { content: ""; position: absolute; left: -11px; top: -2px; bottom: 0; width: 9px; border: solid color-mix(in srgb, var(--pe-text) 22%, transparent); border-width: 0 0 0 1px; pointer-events: none; }
+.ymp-nsub button:last-child::before { bottom: calc(50% - 1px); border-bottom-width: 1px; border-bottom-left-radius: 9px; }
+.ymp-moving { overflow: hidden !important; min-height: 0 !important; }
+@media (prefers-reduced-motion: reduce) { .ymp-nsub, .ymp-nsub.ymp-open, .ymp-nfold svg { transition: none; } }
+/* высота пунктов зависит только от экрана: раскрытый список её не меняет */
+@media (max-height: 1080px) {
+  .ymp-nav { padding-bottom: 8px; }
+  .ymp .ymp-nitem:not(.ymp-nhome), .ymp.ymp-nav button.ymp-nitem:not(.ymp-nhome) { height: 28px; }
+  .ymp.ymp-nav .ymp-nsub button.ymp-nitem:not(.ymp-nhome) { height: 25px; }
+  .ymp.ymp-nav button.ymp-ngroup { margin-top: 8px; }
+}
+
+/* ---------- настройки: варианты картинками, выбранный в синей рамке с галочкой ---------- */
+.ymp-pop { position: fixed; inset: auto; margin: 0; padding: 16px 18px 18px; border: 0; border-radius: 14px; background: var(--g-color-base-float); color: var(--g-color-text-primary); box-shadow: 0 0 0 1px var(--pe-line), 0 10px 32px #0000002e; }
+.g-root_theme_dark .ymp-pop { box-shadow: 0 0 0 1px #444444, 0 10px 32px #00000080; }
+.ymp-set + .ymp-set { margin-top: 16px; }
+.ymp-setname { display: block; margin-bottom: 8px; font-size: 14px; font-weight: 600; }
+.ymp-tiles { display: grid; grid-template-columns: repeat(3, 96px); gap: 12px; }
+.ymp .ymp-tile { position: relative; text-align: center; border-radius: 10px; }
+.ymp-pic { display: grid; place-items: center; height: 60px; border-radius: 9px; background: var(--pe-card); overflow: hidden; box-shadow: 0 0 0 1px var(--pe-fill-hover); }
+.g-root_theme_dark .ymp-pic { background: #1c1c1c; box-shadow: 0 0 0 1px #4a4a4a; }
+.ymp-pic > svg { display: block; }
+.ymp-tile:hover .ymp-pic { box-shadow: 0 0 0 1px var(--pe-icon); }
+.ymp-tile[aria-pressed=true] .ymp-pic, .g-root_theme_dark .ymp-tile[aria-pressed=true] .ymp-pic { box-shadow: 0 0 0 2px var(--g-color-base-float), 0 0 0 4px var(--y1); }
+.ymp-tile[aria-pressed=true]::after { content: ""; position: absolute; top: -7px; right: -7px; width: 18px; height: 18px; border-radius: 50%; background: var(--y1) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='m5 9.3 2.7 2.7L13 6.5' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); box-shadow: 0 0 0 2px var(--g-color-base-float); }
+.g-root_theme_dark .ymp-tile[aria-pressed=true]::after { background-color: #3d70c6; }
+.ymp-tname { display: block; margin-top: 8px; font-size: 12px; line-height: 16px; color: var(--g-color-text-secondary); white-space: nowrap; }
+.ymp-tile[aria-pressed=true] .ymp-tname { color: var(--g-color-text-primary); font-weight: 600; }
+.ymp-sumpic { display: grid; justify-items: center; gap: 4px; font-size: 14px; line-height: 18px; }
+.ymp-sumpic b { font-weight: 600; }
+.ymp-sumpic svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; color: var(--g-color-text-secondary); }
+.ymp-tile[aria-pressed=true] .ymp-sumpic svg { color: var(--pe-accent-text); }
+
+/* ---------- доход на странице «Игры»: маленький блок справа, по нажатию раскрываются месяцы ---------- */
+.ymp-money { flex: none; display: flex; align-items: center; gap: 8px; height: 28px; margin-left: auto; white-space: nowrap; cursor: pointer; }
+.ymp-sum { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ymp .ymp-money .ymp-icon, .ymp.ymp-money .ymp-icon { width: 24px; height: 24px; margin-left: -4px; }
+.ymp .ymp-fold { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px; border-radius: 6px; background: var(--pe-ctl); color: var(--g-color-text-secondary); }
+.ymp-money:hover .ymp-fold { background: var(--pe-fill-hover); color: var(--g-color-text-primary); }
+.ymp-fold > svg:last-child { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.ymp-fold[aria-expanded=true] > svg:last-child { transform: rotate(180deg); }
+.ymp-mini { fill: #b3c0d3; } .ymp-mini .on { fill: var(--y1); }
+.g-root_theme_dark .ymp-mini { fill: #56627a; }
+.ymp-year { display: grid; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); gap: 4px 32px; padding: 16px 20px 12px 24px; }
+.ymp-year .ymp-seg { background: var(--pe-fill); }
+.ymp-mhead { display: flex; align-items: center; justify-content: flex-end; gap: 16px; min-height: 28px; }
+.ymp-mwhen { display: flex; align-items: center; gap: 2px; min-height: 28px; font-size: 14px; color: var(--g-color-text-secondary); }
+.ymp-mwhen > span { margin-right: 6px; }
+.ymp-mwhen > span::first-letter { text-transform: uppercase; }
+.ymp .ymp-mwhen .ymp-icon { width: 24px; height: 24px; }
+.ymp-msum { display: flex; flex-direction: column; justify-content: center; padding-bottom: 12px; }
+.ymp-mbig { font-size: 32px; line-height: 40px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ymp-msum p { min-height: 20px; margin: 4px 0 12px; color: var(--g-color-text-secondary); }
+.ymp-mparts { display: flex; flex-wrap: wrap; gap: 0 20px; min-height: 20px; color: var(--g-color-text-secondary); }
+.ymp-mparts b { font-weight: 500; color: var(--g-color-text-primary); }
+.ymp-months { display: flex; align-items: stretch; height: 168px; }
+.ymp .ymp-month { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; border-radius: 8px; padding: 4px 0 2px; }
+.ymp .ymp-month:hover { background: var(--pe-ctl); }
+.ymp-col { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; width: 100%; padding-top: 20px; }
+.ymp-col i { flex: none; display: block; width: min(28px, 56%); border-radius: 4px 4px 0 0; background: #c9d3e2; }
+.g-root_theme_dark .ymp-col i { background: #414b5b; }
+.ymp .ymp-month[aria-pressed=true] .ymp-col i { background: var(--y1); }
+.ymp-mval { font-size: 12px; line-height: 16px; margin-bottom: 4px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ymp-mname { margin-top: 6px; font-size: 12px; line-height: 16px; }
+.ymp-mval, .ymp-mname, .ymp-myear { color: var(--g-color-text-secondary); }
+.ymp-month[aria-pressed=true] :is(.ymp-mval, .ymp-mname) { color: var(--g-color-text-primary); font-weight: 600; }
+.ymp-myear { height: 14px; font-size: 11px; line-height: 14px; }
+.ymp-hide :is(.ymp-col i, .ymp-mini rect) { background: var(--pe-fill-hover) !important; fill: var(--pe-fill-hover) !important; }
+/* строка с фильтрами: чтобы доход помещался в неё и на небольшом экране */
+@media (min-width: 1161px) and (max-width: 1380px) { .ymp-mini { display: none; } }
+@media (min-width: 1161px) and (max-width: 1250px) { .games-page > :has(> .ymp-money) > .games-search { flex: 0 1 160px; width: 160px; } }
+@media (max-width: 1160px) { .games-page > :has(> .ymp-money) > .games-filters { flex-basis: 100%; } }
+@media (max-width: 960px) { .ymp-year { grid-template-columns: auto minmax(0, 1fr); } .ymp-year :is(.ymp-msum, .ymp-months) { grid-column: 1 / -1; } }
+td.ymp-inc-cell { font-size: 15px; font-weight: inherit; font-variant-numeric: tabular-nums; }
+.ymp .ymp-inc-v { font-weight: 500; }
+.ymp.ymp-inc-cell button { display: inline-flex; align-items: center; gap: 4px; width: max-content; font-weight: inherit; }
+.ymp.ymp-inc-cell button svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: .35; }
+.ymp.ymp-inc-cell button:is(:hover, [aria-pressed=true]) svg { opacity: 1; }
+
+/* ---------- места для того, что ещё загружается ---------- */
+.ymp-bone { display: inline-block; vertical-align: middle; width: 60%; height: 14px; border-radius: 6px; background: var(--pe-fill); animation: ymp-bone 1.2s ease-in-out infinite alternate; }
+.ymp-bone.w1 { width: 72px; height: 20px; } .ymp-bone.w2 { width: 120px; max-width: 100%; } .ymp-bone.w3 { width: 90%; }
+.ymp-bone.plot { position: absolute; inset: 8px 16px 24px; width: auto; height: auto; border-radius: 10px; opacity: .6; }
+.ymp-bones { display: grid; gap: 12px; }
+.ymp-chart .ymp-bones { align-content: center; min-height: 112px; }
+.ymp-more { margin-left: auto; } .ymp-more + .ymp-span { margin-left: 0; }
+@keyframes ymp-bone { to { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .ymp-bone { animation: none; } }
+
+/* ---------- каркас страницы ---------- */
+.ymp-on .metrics:has(> .g-tab-list) > header { margin-bottom: 10px; }
+.ymp-on .metrics:has(> .g-tab-list) { gap: 0 !important; position: relative; }
+.ymp-on .metrics > .g-tab-list { position: absolute; inset: 42px 0 auto 0; height: 0; overflow: hidden; visibility: hidden; }
+.ymp-on .metrics:has(> .g-tab-list) > :not(.ymp-head):not(.g-tab-list):not(header) { margin-top: 20px; }
+.ymp-head { display: flex; align-items: center; gap: 20px; }
+.ymp-tabs { flex: 1; min-width: 0; display: flex; gap: 24px; overflow-x: auto; scrollbar-width: none; }
+.ymp .ymp-tab { flex: none; padding: 10px 0 9px; font-size: 15px; line-height: 20px; color: var(--g-color-text-secondary); box-shadow: inset 0 0 0 transparent; }
+.ymp .ymp-tab:hover:not(:disabled) { color: var(--g-color-text-primary); }
+.ymp .ymp-tab[aria-selected=true] { color: var(--pe-accent-text); font-weight: 500; box-shadow: inset 0 -2px 0 var(--pe-accent); }
+.ymp .ymp-tab:focus-visible { outline-offset: -3px; }
+
+.ymp-live .metrics:has(> .g-tab-list) > :not(.ymp-head):not(.g-tab-list):not(header) { margin-top: 0; }
+.ymp-closed .metrics:has(> .g-tab-list) > :not(.ymp-head):not(.g-tab-list):not(header):not(.ymp-sales) { display: none !important; }
+.ymp-live [data-qa=game-metrics] { gap: 4px !important; }
+.ymp-live [data-qa=game-metrics] > section, .ymp-live [data-qa=game-metrics] > span { display: none !important; }
+.ymp-live [data-qa=metrics-date-range] ~ button { display: none !important; }
+.ymp-live .ymp-bar-wrap { position: sticky; top: 48px; z-index: 20; padding: 14px 0; background: var(--pe-base); }
+.ymp-live:not(.ymp-custom) [data-qa=metrics-date-range] .g-button__text { font-size: 0; }
+.ymp-live:not(.ymp-custom) [data-qa=metrics-date-range] .g-button__text::before { content: "Свой период"; font-size: 13px; }
+.ymp-shell.ymp-custom main [data-qa=metrics-date-range]:not(.g-button_disabled) { --g-button-background-color: var(--pe-tint); --g-button-background-color-hover: var(--pe-tint); --g-button-text-color: var(--pe-accent-text); --g-button-text-color-hover: var(--pe-accent-text); }
+.ymp-seg { display: inline-flex; flex: none; padding: 2px; border-radius: 8px; background: var(--pe-ctl); }
+.ymp-zoom .ymp-seg { background: var(--pe-fill); }
+.ymp-periods { order: -1; }
+.ymp .ymp-seg button, .ymp-seg.ymp button { padding: 2px 12px; border-radius: 6px; font-size: 13px; line-height: 20px; white-space: nowrap; }
+.ymp-seg button:hover { background: var(--pe-fill-hover); }
+.ymp-seg button[aria-pressed=true] { background: var(--pe-base); box-shadow: 0 1px 2px #0000001a; font-weight: 500; }
+.g-root_theme_dark .ymp-seg button[aria-pressed=true] { background: #474747; }
+.ymp-tools { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.ymp-span { display: flex; align-items: center; gap: 6px; margin-left: auto; white-space: nowrap; }
+.ymp-empty { display: grid; place-items: center; height: 100%; }
+
+/* ---------- обзор ---------- */
+.ymp-dash { container-type: inline-size; transition: opacity .15s; }
+.ymp-busy { opacity: .5; }
+.ymp-in { animation: ymp-in .22s ease-out; }
+@keyframes ymp-in { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .ymp-in { animation: none; } }
+.ymp-wait { display: grid; place-items: center; min-height: 420px; color: var(--g-color-text-secondary); text-align: center; }
+.ymp-wait.ymp-hold { min-height: 250px; }
+.ymp-acts { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.ymp-wait .ymp-acts { justify-content: center; margin-top: 8px; }
+.ymp-d { font-size: 13px; font-weight: 500; white-space: nowrap; color: var(--g-color-text-secondary); }
+.ymp-d[data-tone="1"] { color: var(--ygood); }
+.ymp-d[data-tone="-1"] { color: var(--ybad); }
+.ymp-over { display: flex; align-items: stretch; gap: 16px; }
+.ymp-main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+.ymp-kpis { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 12px; margin-bottom: 16px; }
+.ymp button.ymp-kpi, .ymp .ymp-kpi { display: block; padding: 16px 12px 14px 18px; border-radius: 16px; background: var(--pe-card); }
+.ymp button.ymp-kpi:hover { background: var(--pe-ctl); }
+.ymp button.ymp-kpi[aria-pressed=true] { background: var(--pe-tint); }
+.ymp button.ymp-kpi[aria-pressed=true] .ymp-mut { color: #5c6370; }
+.g-root_theme_dark .ymp button.ymp-kpi[aria-pressed=true] .ymp-mut { color: #b6bcc6; }
+.ymp .ymp-off { color: var(--g-color-text-secondary); }
+.ymp-src button:hover { background: var(--pe-ctl); }
+.ymp-kpi > :first-child { display: flex !important; align-items: center; gap: 6px; }
+.ymp-kpi .ymp-glyph { width: 15px; height: 15px; }
+.ymp-kpi > span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ymp-kv { margin: 4px 0; min-height: 32px; }
+.ymp-kv b { font-size: 24px; line-height: 32px; font-weight: 600; }
+.ymp-was { min-height: 18px; }
+.ymp-was .ymp-d { margin-right: 6px; }
+.ymp-chead { display: flex; align-items: flex-start; gap: 16px; padding: 20px 24px 8px; }
+.ymp-plot { position: relative; flex: 1; min-height: 200px; }
+.ymp-plot > svg { overflow: visible; position: absolute; inset: 0; display: block; touch-action: pan-y; border-radius: 6px; }
+.ymp-main .ymp-plot { min-height: clamp(260px, calc(100vh - 505px), 560px); margin: 0 12px 0 8px; }
+.ymp-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 16px 14px; min-height: 48px; }
+.ymp .ymp-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 11px; border-radius: 14px; font-size: 13px; color: var(--g-color-text-secondary); }
+.ymp .ymp-chip:hover { background: var(--pe-ctl); }
+.ymp .ymp-chip svg { opacity: .35; }
+.ymp .ymp-chip[aria-pressed=true] { color: var(--g-color-text-primary); background: var(--pe-fill); }
+.ymp .ymp-chip[aria-pressed=true] svg { opacity: 1; }
+
+.ymp-story { flex: 0 0 380px; display: flex; flex-direction: column; gap: 20px; padding: 20px 24px; }
+.ymp-story h2.ymp-lead { font-size: 18px; line-height: 24px; margin-bottom: 6px; }
+.ymp-story p + p { margin-top: 6px; }
+.ymp-src { display: grid; gap: 2px; margin: 6px -8px 0; }
+.ymp-src button { display: block; padding: 6px 8px; border-radius: 8px; }
+.ymp-src button[aria-pressed=true] { background: var(--pe-tint); }
+.ymp-src button > span { display: block; }
+.ymp-src .ymp-row { display: flex; justify-content: space-between; gap: 8px; }
+.ymp-track { height: 6px; margin: 4px 0; border-radius: 4px; background: var(--g-color-base-generic); }
+.ymp-bar { display: block; height: 100%; border-radius: 4px; }
+.ymp-bar.neg { background: var(--yneg); }
+.ymp-bar.pos { background: var(--ypos); }
+.ymp-next { margin-top: 28px; }
+.ymp .ymp-next > h2 { margin-bottom: 12px; font-size: 18px; line-height: 24px; }
+.ymp-checks { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.ymp-checks > li { display: flex; flex-direction: column; gap: 4px; padding: 18px 24px 16px; }
+.ymp-checks b { font-size: 15px; font-weight: 600; }
+.ymp-checks .ymp-acts { margin-top: auto; padding-top: 6px; }
+
+/* ---------- разделы ---------- */
+.ymp-sect { padding-top: 6px; }
+.ymp-group { scroll-margin-top: 110px; }
+.ymp-group + .ymp-group { margin-top: 36px; }
+.ymp .ymp-group > h2 { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font-size: 18px; line-height: 24px; }
+/* карточка занимает четыре общие строки ряда (название, пояснение, строки, график), поэтому графики в ряду на одной высоте */
+.ymp-cards { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 0 16px; margin-bottom: -16px; }
+.ymp-chart { grid-area: auto / span var(--w) / span 3; display: grid; grid-template: subgrid / minmax(0, 1fr); margin-bottom: 16px; padding: 20px 24px 16px; }
+.ymp-chart > header { position: relative; display: flex; align-items: center; gap: 6px; margin: -4px -6px 0 0; }
+.ymp-chart > header .ymp-icon { margin-left: auto; }
+.ymp .ymp-q { flex: none; display: grid; place-items: center; width: 16px; height: 16px; border: 1.5px solid var(--pe-icon); border-radius: 50%; color: var(--pe-sub); font-size: 11px; line-height: 1; font-weight: 600; cursor: help; }
+.ymp .ymp-q:is(:hover, :focus-visible) { border-color: var(--pe-text); color: var(--pe-text); }
+.ymp-q:is(:hover, :focus-visible)::after { content: attr(data-tip); position: absolute; z-index: 5; left: 0; top: calc(100% + 6px); width: max-content; max-width: min(320px, 100%); padding: 8px 12px; border-radius: 10px; background: var(--pe-top); box-shadow: 0 4px 20px rgb(0 0 0 / .22); color: var(--pe-text); font-size: 13px; line-height: 18px; font-weight: 400; pointer-events: none; }
+.ymp-chead > .ymp-grow { position: relative; display: flex; align-items: center; gap: 8px; }
+.ymp-chart .ymp-plot { min-height: 210px; margin: 8px -4px 0 -8px; }
+.ymp-legend { align-content: start; display: grid; grid-template-columns: 26px minmax(0, 1fr) auto auto auto; column-gap: 10px; margin: 8px -8px 0; }
+.ymp .ymp-lg { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; height: 26px; padding: 0 8px; border-radius: 6px; }
+.ymp button.ymp-lg:hover { background: var(--g-color-base-simple-hover); }
+.ymp .ymp-lhead { height: 18px; }
+.ymp-lg > :nth-child(n + 3) { text-align: right; white-space: nowrap; }
+.ymp-lg .ymp-d { min-width: 44px; }
+.ymp-lg .ymp-mut { margin-right: 6px; }
+.ymp-lg b { font-weight: 600; }
+.ymp-lg b.ymp-soft { font-weight: 400; color: var(--g-color-text-secondary); }
+.ymp-lname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ymp .ymp-lg[aria-pressed=false] > svg { opacity: .3; }
+.ymp .ymp-lg[aria-pressed=false] > .ymp-lname { color: var(--g-color-text-secondary); }
+.ymp-lg b.ymp-none { color: var(--ybad); font-weight: 500; }
+
+/* ---------- большое окно ---------- */
+dialog.ymp-zoom { width: min(1240px, calc(100vw - 48px)); max-width: none; padding: 0; border: 0; border-radius: 16px; background: var(--pe-card); color: var(--g-color-text-primary); box-shadow: 0 20px 60px #00000052; }
+dialog.ymp-zoom:focus { outline: 0; }
+dialog.ymp-zoom::backdrop { background: #00000073; }
+.ymp-zbody { display: flex; flex-direction: column; padding: 8px 8px 4px; }
+.ymp-zoom .ymp-plot { flex: none; height: min(560px, calc(100vh - 260px)); margin: 4px 12px 0 8px; }
+
+/* ---------- график ---------- */
+.ymp-we { fill: var(--pe-fill); opacity: .55; }
+.g-root_theme_dark .ymp-we { opacity: .3; }
+.ymp-gr { stroke: var(--g-color-base-generic); fill: none; }
+.ymp-ax { fill: var(--g-color-text-secondary); font-size: 12px; }
+.ymp-cross { stroke: var(--ygray); fill: none; }
+.ymp-ln { fill: none; stroke: var(--c); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.ymp-dt { fill: var(--c); }
+.ymp-wash { fill: var(--c); opacity: .07; }
+.ymp-faint { opacity: .28; stroke-width: 1.25; }
+.ymp-c1 { --c: var(--y1); } .ymp-c2 { --c: var(--y2); } .ymp-c3 { --c: var(--y3); } .ymp-c4 { --c: var(--y4); } .ymp-c5 { --c: var(--y5); }
+.ymp-pv { --c: var(--ygray); stroke-dasharray: 2 5; }
+.ymp-l1 { --c: var(--ygray); stroke-width: 1.5; }
+.ymp-l2 { --c: var(--ygray); stroke-width: 1.5; stroke-dasharray: 7 4; }
+.ymp-tip { position: absolute; top: 10px; z-index: 5; padding: 8px 12px; border-radius: 8px; background: var(--g-color-base-float); box-shadow: 0 0 0 1px var(--g-color-line-generic), 0 6px 20px #0000002e; pointer-events: none; white-space: nowrap; }
+.ymp-tip[hidden] { display: none; }
+.ymp-tr { display: flex; align-items: center; gap: 8px; }
+.ymp-tr b { min-width: 48px; font-weight: 600; }
+
+/* ---------- узкие экраны: считаем от ширины содержимого, а не окна ---------- */
+.ymp-live [data-qa=game-metrics] { container: ymp-page / inline-size; }
+@container ymp-page (max-width: 1360px) {
+  .ymp-story { flex-basis: 330px; padding: 18px 20px; }
+}
+@container ymp-page (min-width: 1080px) and (max-width: 1230px) {
+  .ymp-now { display: none; }
+}
+@container ymp-page (max-width: 1220px) {
+  .ymp-story { flex-basis: 300px; }
+  .ymp-kpis { gap: 10px; }
+  .ymp button.ymp-kpi, .ymp .ymp-kpi { padding: 12px 8px 10px 12px; }
+  .ymp-kv { min-height: 28px; }
+  .ymp-kv b { font-size: 21px; line-height: 28px; }
+}
+@container ymp-page (max-width: 1100px) {
+  .ymp-over { flex-direction: column; }
+  .ymp-story { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 16px 32px; }
+  .ymp-chart { grid-column: span 6; }
+  .ymp-chart:last-child:nth-child(odd) { grid-column: span 12; }
+}
+@media (max-width: 1120px) {
+  .ymp-head { flex-wrap: wrap; justify-content: flex-end; row-gap: 0; }
+  .ymp-tabs { order: 2; flex: 0 0 100%; }
+}
+@container ymp-page (max-width: 820px) {
+  .ymp-kpis { grid-auto-flow: row; grid-template-columns: repeat(3, 1fr); }
+  .ymp-story { grid-template-columns: 1fr; }
+  .ymp-chart, .ymp-chart:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .ymp-tools { flex-wrap: wrap; }
+}
+
+/* ---------- логотип под выбранную тему ---------- */
+body[data-ymp-theme=dark] .brand-logo { content: url(https://yastatic.net/s3/games-static/logo/console_ru_white.png); }
