@@ -288,22 +288,35 @@ body.g-root_theme_dark {
 /* ---------- список игр ---------- */
 .ymp-shell .games-page { gap: 16px !important; }
 .ymp-shell .games-page > header { gap: 4px !important; margin-bottom: 4px; }
-.ymp-shell .games-table table { display: grid; grid-template-columns: minmax(150px, 3fr) repeat(2, minmax(84px, 1fr)) minmax(130px, 1.5fr) 56px; }
-.ymp-shell.ymp-inc .games-table table { grid-template-columns: minmax(150px, 3fr) minmax(92px, 1fr) repeat(2, minmax(84px, 1fr)) minmax(130px, 1.5fr) 56px; }
+.ymp-shell .games-table table { display: grid; grid-template-columns: var(--ymp-gt, minmax(150px, 3fr) repeat(2, minmax(84px, 1fr)) minmax(130px, 1.5fr) 56px); }
+.ymp-no-ruCisRating .games-table [class*="_id_ruCisRating"], .ymp-no-worldRating .games-table [class*="_id_worldRating"], .ymp-no-status .games-table [class*="_id_status"], .games-table tr[data-ymp-off], .games-filters [data-ymp-off] { display: none !important; }
 .ymp-shell .games-table :is(thead, tbody, tr) { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
 .ymp-shell .games-table :is(td, th) { display: flex; flex-direction: column; justify-content: center; width: auto !important; min-width: 0; padding: 10px 12px; box-sizing: border-box; }
 .ymp-shell .games-page > .g-flex:has(> .games-filters) { flex-wrap: wrap; }
 .ymp-shell .games-page .games-filters { flex: none; max-width: 100%; }
 .ymp-shell .games-table tbody td { border-top: 1px solid var(--pe-line) !important; }
-.ymp-shell .games-table th { align-items: flex-start; border-bottom: 0; text-align: left; white-space: normal; }
+.ymp-shell .games-table th { position: relative; flex-direction: row; align-items: center; justify-content: flex-start; gap: 4px; border-bottom: 0; text-align: left; white-space: normal; word-break: normal; overflow-wrap: normal; }
 .ymp-shell .games-table [colspan] { grid-column: 1 / -1; }
 .ymp-shell .games-table :is(td, th):first-child { padding-left: 24px; }
 .ymp-shell .games-table :is(td, th):last-child { padding-right: 20px; align-items: flex-end; }
+.ymp-shell .games-table th:last-child { align-items: center; justify-content: flex-end; padding-block: 0; }
 .ymp-shell .games-table .game-icon { --g-avatar-size: 40px; width: 40px; height: 40px; border-radius: 10px; overflow: hidden; }
 .ymp-shell .games-table .game-icon img { width: 40px; height: 40px; }
 .ymp-shell .games-table .game-title { min-width: 0; gap: 0 !important; }
-.ymp-shell .games-table .game-title a { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--pe-text); font-weight: 500; line-height: 20px; }
+.ymp-shell .games-table .game-title a { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--pe-text); font-weight: 500; line-height: 20px; word-break: normal; overflow-wrap: break-word; }
 .ymp-shell .games-table .gt-table__cell_id_status .g-flex { flex-flow: row wrap !important; align-items: center !important; gap: 4px !important; }
+@media (max-width: 1100px) {
+  .ymp-shell .games-table { overflow-x: auto; }
+  .ymp-shell .games-table :is(td, th), .ymp-shell .games-table :is(td, th):first-child { padding-inline: 8px; }
+  .ymp-shell .games-table th { gap: 2px; font-size: 12px; }
+  .ymp-shell .games-table .game-name { gap: 8px !important; }
+  .ymp-shell .games-table .game-icon, .ymp-shell .games-table .game-icon img { --g-avatar-size: 32px; width: 32px; height: 32px; }
+}
+
+/* отмечено несколько статусов: в общей строке не выбран ни один */
+.ymp-shell main .games-filters[data-ymp-mix] .g-segmented-radio-group__option_checked::after { opacity: 0; }
+.ymp-shell main .games-filters[data-ymp-mix] :is(.g-segmented-radio-group__option_checked, .g-segmented-radio-group__option_checked .g-segmented-radio-group__option-text) { font-weight: 400; }
+.games-table[data-ymp-none]::after { content: "Под фильтр не подходит ни одна игра"; display: block; padding: 24px; text-align: center; color: var(--pe-sub); }
 
 /* ---------- финансы ---------- */
 .ymp-shell [data-qa="finance-module"] > p { margin-top: -12px; }

@@ -4,7 +4,7 @@
   'use strict';
   if (window.__ympOn) return;   // расширение и скрипт для Tampermonkey стоят вместе: работает первая копия
   Object.defineProperty(window, '__ympOn', { value: true });
-  const C = window.__ympCore, NAV = window.__ympNav, HOME = window.__ympHome;
+  const C = window.__ympCore, NAV = window.__ympNav, HOME = window.__ympHome, TABLE = window.__ympTable;
   const KEY = 'ymp-settings-3';
   const PERIODS = [[7, '7 дней'], [30, '30 дней'], [90, '90 дней'], [365, 'Год']];
   const GROUPS = [['day', 'Дни'], ['week', 'Недели'], ['month', 'Месяцы']];
@@ -12,10 +12,12 @@
   const TREE = [...Object.entries(VIEWS), ['purchases', 'Покупки']];   // подпункты «Метрик» в левом меню
   const SALES = ['purchases', 'purchase-report', 'transactions'];   // родные вкладки, где одни суммы
   const OWN_TABS = ['game', 'performance', 'adv'];   // родные вкладки, вместо содержимого которых показываем своё
-  let st = { on: true, theme: null, hide: false, months: false, span: 1, rank: false, period: 30, view: 'overview', metric: 'players', prev: true, smooth: null, tree: true };
+  let st = { on: true, theme: null, hide: false, months: false, span: 1, sort: null, cols: {}, period: 30, view: 'overview', metric: 'players', prev: true, smooth: null, tree: true };
   try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* пусто */ }
   if (st.dark) st.theme = 'dark';   // так тема хранилась до версии 4.2
-  delete st.dark; delete st.open;
+  if (st.rank) st.sort = { by: 'inc', dir: -1 };   // до версии 4.13 сортировать можно было только по доходу
+  delete st.dark; delete st.open; delete st.rank;
+  if (!st.cols || typeof st.cols !== 'object') st.cols = {};
   if (!PERIODS.some((p) => p[0] === st.period)) st.period = 30;
   if (!VIEWS[st.view]) st.view = 'overview';
   let custom = null, group = null; // живут до перезагрузки страницы
@@ -74,12 +76,13 @@
   const sameAs = (r) => (x) => keyOf(x) === keyOf(r) && x.from === r.from && x.to === r.to;
 
   window.fetch = function (input, init) {
-    const p = nativeFetch.apply(this, arguments);
+    let p = nativeFetch.apply(this, arguments);
     try {
       const url = new URL(typeof input === 'string' ? input : input.url || String(input), location.href);
       if (url.pathname.startsWith('/console/api/') && url.searchParams.get('organization')) {
         sess = { q: url.searchParams, headers: Object.fromEntries(new Headers(init?.headers || input.headers || {})) };
-        HOME?.seen(sess);
+        HOME?.seen(sess); TABLE?.seen(sess);
+        if ((init?.method || input.method || 'GET') === 'GET') p = TABLE?.wire(url, p, kit) || p;
         if (/^#(metrics|panel)/.test(location.hash) || url.pathname.endsWith('/api/game-metrics')) early();
       }
       if (url.pathname.endsWith('/api/game-context')) p.then((x) => (x.ok ? x.clone().json() : null)).then((j) => { if (j) { NAV?.learn(url.searchParams.get('game'), j); schedule(); } }).catch(() => {});

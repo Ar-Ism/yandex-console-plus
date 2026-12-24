@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   if (window.__ympOn) return;
-  const NAV = window.__ympNav, nativeFetch = window.fetch;
+  const NAV = window.__ympNav, TABLE = window.__ympTable, nativeFetch = window.fetch;
   const GEAR = 'M7.2 2h1.6a.2.2 0 0 1 .2.2c0 1.8 2 2.94 3.52 2.03a.2.2 0 0 1 .27.08l.8 1.38a.2.2 0 0 1-.07.27c-1.57.91-1.57 3.17 0 4.08a.2.2 0 0 1 .07.27l-.8 1.38a.2.2 0 0 1-.27.08C10.96 10.86 9 12 9 13.8a.2.2 0 0 1-.2.2H7.2a.2.2 0 0 1-.2-.2c0-1.8-2-2.94-3.52-2.03a.2.2 0 0 1-.27-.08l-.8-1.38a.2.2 0 0 1 .07-.27c1.57-.91 1.57-3.17 0-4.08a.2.2 0 0 1-.07-.27l.8-1.38a.2.2 0 0 1 .27-.08C5.04 5.14 7 4 7 2.2c0-.11.09-.2.2-.2ZM8 9.9a1.9 1.9 0 1 0 0-3.8 1.9 1.9 0 0 0 0 3.8Z';
   const EYE = 'M1.5 8S3.8 3.5 8 3.5 14.5 8 14.5 8 12.2 12.5 8 12.5 1.5 8 1.5 8ZM8 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z', EYE_OFF = EYE + 'M2.5 13.5l11-11';
   const SPANS = [[1, 'Месяц'], [3, '3 месяца'], [12, 'Год']];
@@ -29,14 +29,14 @@
   function recall(m) {
     const rec = disk()[m.org];
     if (!Array.isArray(rec?.list) || !rec.list.length) return;
-    m.list = rec.list; m.state = 'ready';
+    m.list = rec.list; m.state = 'ready'; if (rec.days?.day === today()) m.days = rec.days;
     // до версии 4.11 у игры хранилась одна сумма без рекламы и покупок: показываем её и просим месяц заново
     for (const [p, g] of Object.entries(rec.months || {})) m.by.set(p, g.games.some((x) => !Array.isArray(x[1])) ? { ...g, at: 0, games: new Map(g.games.map(([id, v]) => [id, [].concat(v)])) } : { ...g, games: new Map(g.games) });
   }
   function remember(m) {
     const months = {};
     for (const p of m.list) { const g = m.by.get(p); if (g) months[p] = { ...g, games: [...g.games] }; }
-    keep(m.org, { list: m.list, months });
+    keep(m.org, { list: m.list, months, ...(m.days?.at ? { days: m.days } : {}) });
   }
   function isOld(p, g) {
     const end = Date.UTC(+p.slice(0, 4), +p.slice(5), 1), age = Date.now() - g.at;
@@ -58,7 +58,7 @@
   }
   const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
   async function load() {
-    const m = money = { ...blank(), org: sess.org, by: money.by, list: money.list, state: money.list.length ? 'ready' : 'wait', at: Date.now() };
+    const m = money = { ...blank(), org: sess.org, by: money.by, list: money.list, days: money.days, state: money.list.length ? 'ready' : 'wait', at: Date.now() };
     if (!m.list.length) recall(m);
     const again = () => { if (m === money) kit.again(); };
     let first = null, why = 0;
@@ -95,6 +95,48 @@
   // сначала выбранный месяц, за ним остальные для графика
   function pull(first = chosen()) {
     for (const p of [...first, ...money.list]) if ((!money.by.has(p) || money.old.has(p)) && money.busy.size < 3) one(money, p);
+  }
+
+  // Доход по дням «Финансы» не отдают, он есть только в метриках каждой игры: складываем игры, которые что-то приносили в последние месяцы.
+  const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Moscow' }).format(new Date());
+  const back = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') - n * DAY).toISOString().slice(0, 10);
+  async function daily(game, from, to) {
+    const s = sess, u = new URL('/console/api/game-metrics/charts', location.origin);
+    for (const [k, v] of Object.entries({ game, tab: 'adv', dateFrom: from, dateTo: to, device: '__total__', country: '__total__', chartIds: 'purchase_amount' })) u.searchParams.set(k, v);
+    for (const k of ['lang', 'context', 'organization']) if (s.q.get(k)) u.searchParams.set(k, s.q.get(k));
+    const res = await nativeFetch.call(window, u.href, { headers: s.headers, credentials: 'same-origin' });
+    if (!res.ok) throw Object.assign(new Error('HTTP ' + res.status), { status: res.status });
+    const chart = (await res.json()).charts.find((c) => c.id === 'purchase_amount'), out = {};
+    for (const l of chart?.series || []) if (['adv', 'inapp'].includes(l.id)) for (const p of l.points || []) if (p.y !== null) { const d = String(p.x).slice(0, 10); out[d] = (out[d] || 0) + p.y; }
+    return out;
+  }
+  async function days() {
+    const m = money, day = today(), had = m.days;
+    if (m.asking || m.busy.size || (had?.day === day && Date.now() - had.at < 12e5)) return;
+    const ids = new Set(m.list.slice(0, 3).flatMap((p) => [...(m.by.get(p)?.games || [])].filter(([, v]) => v[0] > 0).map(([id]) => id)));
+    if (!ids.size) return;
+    m.asking = true;
+    const todo = [...ids], sum = {}; let lost = 0;
+    const work = async () => {
+      for (let id; m === money && (id = todo.shift());) {
+        let got = null;
+        for (let k = 0; k < 2 && !got; k++) { if (k) await wait(1500); got = await daily(id, back(day, 3), day).catch((e) => (e.status === 403 || e.status === 404 ? {} : null)); }
+        if (got) for (const [d, v] of Object.entries(got)) sum[d] = (sum[d] || 0) + v; else lost++;
+      }
+    };
+    await Promise.all([work(), work(), work()]);
+    m.asking = false;
+    if (m !== money) return;
+    // не ответила ни одна игра: оставляем прежние числа и пробуем снова через 20 минут
+    m.days = { day, at: Date.now(), sum: lost === ids.size && had?.day === day ? had.sum : sum, lost };
+    if (lost < ids.size) remember(m);
+    kit.again();
+  }
+  function daysRow() {
+    const d = money.days?.day === today() ? money.days : null;
+    if (!d && !money.asking && !money.busy.size) return null;
+    const one = (name, n, hint) => { const v = d?.sum[back(today(), n)]; return h('span', { title: v === undefined && d ? 'Консоль ещё не посчитала этот день' : hint + (d?.lost ? '. Часть игр не ответила, сумма неполная' : '') }, name + ' ', !d ? h('span', { class: 'ymp-bone w0' }) : h('b', {}, v === undefined ? '—' : rub(v))); };
+    return h('div', { class: 'ymp-mparts ymp-mdays' }, one('Сегодня', 0, 'Все игры, с начала дня. Число ещё растёт'), one('Вчера', 1, 'Все игры за вчера, по данным метрик'));
   }
 
   // ---------- числа и месяцы ----------
@@ -164,16 +206,17 @@
     const step = (d, name, path) => btn({ class: 'ymp-icon', 'aria-label': name, title: name, 'data-k': 'st' + d, disabled: !money.list[at + d], onclick: () => { pick = money.list[at + d]; kit.again(); } }, NAV.icon(path));
     const title = ps.length > 1 ? `${ps[0].slice(0, 4) === end.slice(0, 4) ? long(end) : full(end)} – ${full(ps[0])}` : full(ps[0]);
     return h('section', { class: 'ymp ymp-card ymp-year', 'aria-label': 'Доход по месяцам' },
-      h('div', { class: 'ymp-mwhen' }, h('span', {}, title), ps.length > 1 ? null : [step(1, 'Предыдущий месяц', 'M10 3.5 5.5 8l4.5 4.5'), step(-1, 'Следующий месяц', 'M6 3.5 10.5 8 6 12.5')]),
+      h('div', { class: 'ymp-mwhen' }, h('span', {}, 'Доход за ' + title), ps.length > 1 ? null : [step(1, 'Предыдущий месяц', 'M10 3.5 5.5 8l4.5 4.5'), step(-1, 'Следующий месяц', 'M6 3.5 10.5 8 6 12.5')]),
       h('div', { class: 'ymp-mhead' }, btn({ class: 'ymp-link', 'data-k': 'fin', onclick: () => document.querySelector('[data-qa="nav-finance"]')?.click() }, 'Документы и выгрузка'),
         seg('Период', SPANS, (v) => st.span === v, 'sp', (v) => { pick = null; set({ span: v }); })),
       h('div', { class: 'ymp-msum' },
         h('div', { class: 'ymp-mbig' }, s.wait ? h('span', { class: 'ymp-bone w2' }) : s.lost === ps.length ? '—' : rub(s.total)),
         h('p', {}, s.wait ? 'Загружаю остальные месяцы…' : note(ps, s)),
-        h('div', { class: 'ymp-mparts' }, s.wait ? null : [h('span', {}, 'Реклама ', h('b', {}, rub(s.ads))), h('span', {}, 'Покупки ', h('b', {}, rub(s.iap)))])),
+        h('div', { class: 'ymp-mparts' }, s.wait ? null : [h('span', {}, 'Реклама ', h('b', {}, rub(s.ads))), h('span', {}, 'Покупки ', h('b', {}, rub(s.iap)))]),
+        daysRow()),
       h('div', { class: 'ymp-months' }, barsOf().map(({ p, g, part }, i) => {
         const bar = h('i'); bar.style.height = `max(3px, ${(part * 100).toFixed(1)}%)`;
-        return btn({ class: 'ymp-month', 'aria-pressed': String(ps.includes(p)), 'aria-label': `${full(p)}: ${g ? rub(g.total) : g === null ? 'консоль не ответила' : 'загружается'}`, 'data-k': 'm' + p, onclick: () => { if (g === null) money.by.delete(p); pick = p; set({ span: 1 }); } },
+        return btn({ class: 'ymp-month', 'aria-pressed': String(ps.includes(p)), 'aria-label': `${full(p)}: ${g ? rub(g.total) : g === null ? 'консоль не ответила' : 'загружается'}`, title: g ? `Весь доход за ${full(p)}: ${rub(g.total)}` : null, 'data-k': 'm' + p, onclick: () => { if (g === null) money.by.delete(p); pick = p; set({ span: 1 }); } },
           h('span', { class: 'ymp-col' }, h('span', { class: 'ymp-mval' }, g ? (st.hide ? '' : g.total >= 1e6 ? big.format(g.total) : nf.format(g.total)) : g === null ? '—' : ''), bar),
           h('span', { class: 'ymp-mname' }, short(p)), h('span', { class: 'ymp-myear' }, !i || p.endsWith('-01') ? p.slice(0, 4) : ''));
       })));
@@ -221,26 +264,16 @@
     if (focus) slot.querySelector(`[data-k="${focus}"]`)?.focus({ preventScroll: true });
   }
 
-  // ---------- столбец дохода в списке игр ----------
-  function column(table, on, s) {
-    document.documentElement.classList.toggle('ymp-inc', on);
-    const rows = [...table.querySelectorAll('tbody > tr')], head = table.querySelector('thead > tr');
-    if (!on) { table.querySelectorAll('.ymp-inc-cell').forEach((n) => n.remove()); rows.forEach((r) => r.style.removeProperty('order')); return; }
-    const { st, set } = kit, paged = !!table.closest('.games-page')?.querySelector('.g-pagination'), rank = st.rank && !paged && !s.wait;
-    const put = (tr, tag, sig, make) => {
-      const old = tr.querySelector(':scope > .ymp-inc-cell');
-      if (old && old.dataset.sig === sig) return;
-      const kind = tag === 'th' ? 'header-cell' : 'cell', cell = h(tag, { class: `ymp ymp-inc-cell gt-table__${kind} gt-styled-table__${kind}` }, make()); cell.dataset.sig = sig;
-      if (old) old.replaceWith(cell); else tr.firstElementChild?.after(cell);
+  // ---------- столбец дохода в списке игр: сам список собирает table.js ----------
+  function cells(s) {
+    const sum = s.wait ? 0 : [...s.games.values()].reduce((a, v) => a + v, 0), hide = kit.st.hide, of = (id) => s.games.get(id) || 0;
+    return {
+      sum: s, incomeSig: (id) => [hide, s.wait || [of(id), sum]].join('|'),
+      income(id) {
+        const v = s.wait ? null : of(id), part = v && sum ? (v / sum) * 100 : 0;
+        return v === null ? h('span', { class: 'ymp-mut' }, '…') : [h('span', { class: v ? 'ymp-inc-v' : 'ymp-mut' }, v || hide ? rub(v) : '—'), part && !hide ? h('span', { class: 'ymp-mut' }, part < 1 ? 'меньше 1%' : nf.format(part) + '%') : null];
+      }
     };
-    if (head) put(head, 'th', [paged, rank].join('|'), () => (paged ? 'Доход' : btn({ 'data-k': 'rank', 'aria-pressed': String(rank), title: rank ? 'Вернуть порядок Яндекса' : 'Сначала игры с большим доходом', onclick: () => set({ rank: !st.rank }) }, 'Доход', NAV.icon('M8 3v10M4.5 9.5 8 13l3.5-3.5'))));
-    const sum = s.wait ? 0 : [...s.games.values()].reduce((a, v) => a + v, 0);
-    rows.map((tr) => [tr, tr.querySelector('.game-open')?.getAttribute('href')?.match(/games\/(\d+)/)?.[1]]).filter((x) => x[1]).forEach(([tr, id]) => {
-      const v = s.wait ? null : s.games.get(id) || 0, part = v && sum ? (v / sum) * 100 : 0;
-      put(tr, 'td', [id, st.hide, v, part].join('|'), () => (v === null ? h('span', { class: 'ymp-mut' }, '…')
-        : [h('span', { class: v ? 'ymp-inc-v' : 'ymp-mut' }, v || st.hide ? rub(v) : '—'), part && !st.hide ? h('span', { class: 'ymp-mut' }, part < 1 ? 'меньше 1%' : nf.format(part) + '%') : null]));
-      if (rank) tr.style.order = String(-Math.round((v || 0) * 100)); else tr.style.removeProperty('order');
-    });
   }
 
   // ---------- настройки ----------
@@ -258,7 +291,7 @@
       pop = h('div', { class: 'ymp ymp-pop', id: 'ymp-pop', popover: 'auto', role: 'dialog', 'aria-label': 'Настройки' });
       pop.addEventListener('beforetoggle', () => {
         const r = document.querySelector('.ymp-gear')?.getBoundingClientRect();
-        if (r) { pop.style.top = r.bottom + 8 + 'px'; pop.style.right = Math.max(8, document.documentElement.clientWidth - r.right) + 'px'; }
+        if (r) { pop.style.top = r.bottom + 8 + 'px'; pop.style.right = Math.max(8, document.body.getBoundingClientRect().right - r.right) + 'px'; }
       });
       body.append(pop);
     }
@@ -304,12 +337,12 @@
     const year = document.querySelector('.games-page .ymp-year:not([data-bye])');
     if (year && !got) year.remove(); else if (year && !st.months) NAV.drop(year);
     if (got) pull();
+    if (got && st.months) days();
     const ps = got ? chosen() : [], s = got ? sumOf(ps) : {};
     // график рисуем целиком, когда пришли все месяцы, чтобы кнопка под курсором не менялась на ходу
     if (show) k.place(row, '.ymp-money', [money.state, money.stuck, money.at, ...ps, s.wait, s.total, s.lost, st.hide, st.months, money.by.size >= money.list.length].join('|'), () => chip(ps, s), (n) => row.append(n));
-    if (got && st.months) { document.querySelector('.ymp-year[data-bye]')?.remove(); const node = k.place(row.parentElement, '.ymp-year', [money.at, ...ps, money.by.size, sumOf(money.list.filter((p) => money.by.has(p))).total, st.hide].join('|'), () => months(ps, s), (n) => row.after(n)); if (!year) NAV.grow(node); }
-    const table = page?.querySelector('.games-table');
-    if (table) { column(table, got, got ? s : null); }
+    if (got && st.months) { document.querySelector('.ymp-year[data-bye]')?.remove(); const node = k.place(row.parentElement, '.ymp-year', [money.at, ...ps, money.by.size, sumOf(money.list.filter((p) => money.by.has(p))).total, st.hide, money.asking, money.days?.at, today()].join('|'), () => months(ps, s), (n) => row.after(n)); if (!year) NAV.grow(node); }
+    TABLE.sync(k, { on: st.on, idle: !['', 'wait'].includes(money.state) && !money.busy.size, ...(got ? cells(s) : {}) });
   }
 
   Object.defineProperty(window, '__ympHome', { value: { sync, seen, earn, earning }, configurable: true });
