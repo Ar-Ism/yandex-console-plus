@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Яндекс Консоль Плюс",
-  "version": "4.16.0",
+  "version": "4.16.1",
   "description": "Чистое оформление всех страниц консоли, доход рядом с играми и понятные метрики.",
   "minimum_chrome_version": "117",
   "icons": {

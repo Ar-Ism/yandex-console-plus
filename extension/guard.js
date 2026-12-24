@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   if (window.__ympOn) return;
-  const VERSION = '4.16.0', STORE = 'ymp-guard-1', DAY = 864e5;
+  const VERSION = '4.16.1', STORE = 'ymp-guard-1', DAY = 864e5;
   const NAMES = { all: 'вся консоль', head: 'шапка', menu: 'левое меню', table: 'список игр', home: 'доход в списке игр', panel: 'панель управления', dash: 'метрики' };
   const html = document.documentElement;
 

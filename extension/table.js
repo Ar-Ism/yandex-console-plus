@@ -77,6 +77,7 @@
   // ---------- запросы и память ----------
   let sess = null;
   let own = blank();                // что знаем об играх этой организации
+  const GONE = /удал[её]н|deleted|removed/i;
   const rows = new Map();           // игра -> её строка из ответа консоли
   const totals = new Map();         // поиск и статус -> сколько там игр
   const lists = new Map();          // поиск и статус -> все игры в порядке Яндекса
@@ -143,7 +144,9 @@
   function pull(ids) {
     const o = own, now = Date.now(), todo = [], need = [...(shown('upd') || shown('add') ? ['dates'] : []), ...RUN, ...(MET.some(shown) ? ['met'] : []), ...(kit.st.cols.rev === false ? [] : ['rev'])];
     if (o.busy || now < o.halt || !ctx.idle) return;
-    for (const id of ids) if (rows.get(id)?.canOpen !== false) for (const k of need) { const x = o.by[id]?.[k]; if (!x || (k === 'rev' && x[1].total === undefined) || now - x[0] > (k === 'dates' ? 12 : k === 'rev' || x[1].length ? 1 : 3) * HOUR) todo.push([id, k]); }
+    // у удалённой игры спрашивать нечего
+    for (const id of ids) if (dead(id)) for (const [k, x] of [['dates', ['', '']], ['rev', { n: 0, total: null }], ['met', {}], ...RUN.map((r) => [r, []])]) (o.by[id] ||= {})[k] ||= [0, x];
+    for (const id of ids) if (rows.get(id)?.canOpen !== false && !dead(id)) for (const k of need) { const x = o.by[id]?.[k]; if (!x || (k === 'rev' && x[1].total === undefined) || now - x[0] > (k === 'dates' ? 12 : k === 'rev' || x[1].length ? 1 : 3) * HOUR) todo.push([id, k]); }
     if (!todo.length) return;
     const late = (k) => (k === 'rev' ? 2 : k === 'met' ? 1 : 0);
     todo.sort((a, b) => late(a[1]) - late(b[1]));      // метрики и отзывы последними, чтобы не задерживать тесты и даты
@@ -209,6 +212,23 @@
     lists.set(key, { at: Date.now(), ids: all });
     return all;
   }
+  // «Архив» консоль в «Все игры» не включает. Если он отмечен вместе с другими статусами, добавляем его игры в конец сами.
+  const buried = () => !!(stat.away && mix?.includes(stat.away));
+  async function grave(q = '') {
+    const key = q + '|' + stat.away, had = lists.get(key), o = own;
+    if (had && Date.now() - had.at < 6e4) return had.ids;
+    const ids = new Set();
+    for (let n = 0, total = 1; n * 50 < total; n++) { const j = await get('games', { pageNumber: n, pageSize: 50, q, filter: key.slice(q.length + 1) }); if (o !== own) return []; total = j.totalItems; for (const r of list(j.rows)) { meet(r); ids.add(String(r.id)); } }
+    lists.set(key, { at: Date.now(), ids: [...ids] });
+    return [...ids];
+  }
+  // все игры списка; undefined: ещё не загрузились
+  function crew(q, f) {
+    const ids = lists.get(q + '|' + f)?.ids;
+    if (!ids || f || !buried()) return ids;
+    const more = lists.get(q + '|' + stat.away)?.ids;
+    return more && [...new Set([...ids, ...more])];
+  }
   // Яндекс отдаёт список по страницам. Когда включены сортировка или фильтр, страница получает те же строки,
   // но выбранные из всего списка: переключатель страниц, меню и переходы остаются родными.
   async function page(p, q) {
@@ -226,8 +246,13 @@
       if (!q.get('q') && told[f] !== undefined && told[f] !== at.total) { told.at = counted = 0; if (cats && !mix) cats.at = 0; }
       if (!at.paged) lists.set(key, { at: Date.now(), ids: plain });
       if (mix && kit?.st.on && !stuck) await sorted();        // сначала узнаём, что показывать: лишние игры не мелькают
+      const ask = q.get('q') || '';
+      if (!q.get('filter') && buried() && kit?.st.on && !stuck) {
+        const ids = await roster(q, j.totalItems), all = new Set([...ids, ...await grave(ask)]);
+        if (all.size > ids.length) at.paged = true;
+      }
       if (!at.paged || stuck || !arranged()) { pages.set(plain.join(), at); return res; }
-      const all = arrange(await roster(q, j.totalItems)), part = all.slice(at.no * at.size, (at.no + 1) * at.size), headers = new Headers(res.headers);
+      const base = await roster(q, j.totalItems), all = arrange(crew(ask, q.get('filter') || '') || base), part = all.slice(at.no * at.size, (at.no + 1) * at.size), headers = new Headers(res.headers);
       headers.delete('content-length'); headers.delete('content-encoding');
       pages.set(part.join(), { ...at, made: true });
       return new Response(JSON.stringify({ ...j, rows: part.map((id) => rows.get(id)), totalItems: all.length }), { status: res.status, headers });
@@ -348,6 +373,7 @@
   const now = () => Date.now() / 1000;
   const items = (id, k) => (own.by[id]?.[k]?.[1] || []).filter((x) => !x[3] || x[3] > now());
   const kinds = (id) => RUN.filter((k) => items(id, k).length);
+  const dead = (id) => (rows.get(id)?.statuses || []).some((x) => GONE.test(x.label));
   const known = (id) => rows.get(id)?.canOpen === false || RUN.every((k) => own.by[id]?.[k]);
   const SHOW = { media: 'A/B-тест креативов', build: 'A/B-тест сборки', promo: 'Акция' };
   // Консоль отдаёт список только по одному статусу. Когда отмечено несколько, берём «Все игры» и сверяем их со списками каждого статуса.
@@ -368,11 +394,13 @@
   function tally(cur) {
     const crowd = lists.get(pos.q + '|')?.ids, by = cats?.by, has = (v, id) => (v === FIX ? needs(id) : by.get(v)?.has(id));
     const of = {};
-    for (const v of ['', ...stat.all]) { const n = totals.get(pos.q + '|' + v) ?? (!v ? crowd?.length : crowd && (v === FIX || by) ? crowd.filter((id) => has(v, id)).length : undefined) ?? (pos.q ? undefined : told[v]); if (n !== undefined) of[v] = n; }
+    for (const v of ['', ...stat.all]) { const n = totals.get(pos.q + '|' + v) ?? (!v ? crowd?.length : v === stat.away ? lists.get(pos.q + '|' + v)?.ids.length ?? (pos.q ? undefined : by?.get(v)?.size) : crowd && (v === FIX || by) ? crowd.filter((id) => has(v, id)).length : undefined) ?? (pos.q ? undefined : told[v]); if (n !== undefined) of[v] = n; }
     if (!pos.q) told = { ...told, ...of };
-    if (!crowd) return { of, now: null, all: null };
-    const now = mix ? (by ? crowd.filter(fits) : null) : !cur || by ? crowd.filter((id) => (!cur || has(cur, id)) && fits(id)) : null;
-    return { of, now: now && now.length, all: crowd.length };
+    if (cur && cur === stat.away && !mix) { const ids = lists.get(pos.q + '|' + cur)?.ids, n = ids?.length ?? totals.get(pos.q + '|' + cur) ?? null; return { of, now: ids ? ids.filter(fits).length : null, all: n }; }
+    const full = crew(pos.q, '');
+    if (!crowd || !full) return { of, now: null, all: null };
+    const now = mix ? (by ? full.filter(fits) : null) : !cur || by ? crowd.filter((id) => (!cur || has(cur, id)) && fits(id)) : null;
+    return { of, now: now && now.length, all: full.length };
   }
   function sorted() {
     if (cats && Date.now() - cats.at < 6e5) return cats.ready;
@@ -530,7 +558,7 @@
     }
   }
   // Статусы значками, чтобы игра занимала одну строку. Сами плашки родные: текст остаётся в них и виден по наведению, незнакомый статус показываем словами.
-  const STATE = [['away', /снят|архив|unpublish|withdrawn|archiv/i], ['fix', /исправл/i], ['no', /отклон|отказ|reject|declin/i], ['wait', /провер|модерац|review|moderat|check/i], ['draft', /чернов|draft/i], ['live', /опублик|publish/i]];
+  const STATE = [['gone', GONE], ['away', /снят|архив|unpublish|withdrawn|archiv/i], ['fix', /исправл/i], ['no', /отклон|отказ|reject|declin/i], ['wait', /провер|модерац|review|moderat|check/i], ['draft', /чернов|draft/i], ['live', /опублик|publish/i]];
   // Места хватает: статус словами. Ширину берём по самой длинной подписи среди всех игр, чтобы вид не менялся от страницы к странице.
   const LONG = (r) => (r.statuses || []).reduce((a, x) => a + x.label.length * 8 + 24, 0);
   // Заголовки тоже: если всем столбцам хватает места на одну строку, даём каждому столько, сколько нужно его названию.
@@ -649,7 +677,7 @@
       if (!now) asked = ''; else if (!window.__ympGuard.trying && pages.get(now)?.made && asked !== 'off' + now) { asked = 'off' + now; refetch(); }
       return;
     }
-    const trs = [...(table?.querySelectorAll('tbody > tr') || [])], ids = trs.map(idOf), real = ids.filter(Boolean), at = pages.get(real.join()), all = (at && lists.get(at.key)?.ids) || (real.length ? real : before);
+    const trs = [...(table?.querySelectorAll('tbody > tr') || [])], ids = trs.map(idOf), real = ids.filter(Boolean), at = pages.get(real.join()), all = (at && crew(...at.key.split(/\|(?=[^|]*$)/))) || (real.length ? real : before);
     before = all; blocked = !!at?.paged && stuck;
     if (blocked) { must.clear(); mix = null; }
     if (mix && !cats?.by) sorted();
@@ -695,12 +723,14 @@
     last = sig;
 
     filter(root, all); columns(root); changes(root); remember(); if (real.length) land(at);
+    const [askQ, askF] = at ? at.key.split(/\|(?=[^|]*$)/) : ['', ''], deep = !!at && !askF && buried();
+    if (deep && !crew(askQ, '') && lists.get(at.key) && !at.dug) { at.dug = true; grave(askQ).then(again, () => {}); }
     if (at?.paged && !lists.get(at.key)) { if (!at.sent) { at.sent = true; roster(at.q, at.total).then(again, () => {}); } }
     if (real.length) pull([...new Set([...real, ...all])]);
     // список разбит на страницы: проверяем, те ли игры показаны, и если нет, просим страницу перечитать его
     const s = order(), raw = s && (s.by === 'inc' ? ctx.sum?.wait : s.by === 'week' ? ctx.weekWait : ['upd', 'add', 'run', 'rev', ...MET].includes(s.by) && own.busy);
-    if (!at?.paged || raw || stuck || (mix && !cats?.by)) return;
-    const full = arranged() ? lists.get(at.key)?.ids : null, need = full ? arrange(full).slice(at.no * at.size, (at.no + 1) * at.size).join() : '';
+    if (!(at?.paged || deep) || raw || stuck || (mix && !cats?.by)) return;
+    const full = arranged() ? crew(askQ, askF) : null, need = full ? arrange(full).slice(at.no * at.size, (at.no + 1) * at.size).join() : '';
     if (arranged() ? !full || need === real.join() : !at.made) { asked = ''; return; }
     const what = [real.join(), need, JSON.stringify(s), chosen].join('|');
     if (asked === what) return;
@@ -853,7 +883,7 @@
     if (all.length && !lately && Date.now() - counted > 6e5) { counted = Date.now(); const o = own; setTimeout(() => { if (o === own && kit.st.on) sorted(); }, 400); }
     const sum = tally(cur), some = (v) => sum.of[v] ?? (open ? '…' : null);
     // число игр: на каждом статусе своё, а когда работает «Фильтр», ещё и внутри него
-    const key = [pos.q, pos.f].join('|'), whole = lists.get(key)?.ids, much = active && whole && (!mix || cats?.by) ? whole.filter(fits).length : undefined;
+    const key = [pos.q, pos.f].join('|'), whole = crew(pos.q, pos.f), much = active && whole && (!mix || cats?.by) ? whole.filter(fits).length : undefined;
     const mark = (n, k, v) => { if (n && n.dataset[k] !== v) n.dataset[k] = v; };
     // ширину плашки задаёт число без поиска: пока ищут, кнопки стоят на месте
     const digits = (n) => String(Math.min(3, String(n ?? 10).length));
