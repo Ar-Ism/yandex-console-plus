@@ -81,11 +81,22 @@ body.g-root_theme_dark {
 .ymp-shell main .g-select-control:not(.g-select-control_disabled) { background-color: var(--pe-ctl); border-radius: 6px; }
 .ymp-shell main .g-select-control:not([class*="_error"]) .g-select-control__button::before { border-color: transparent; }
 .ymp-shell main .g-select-control__button:focus-visible::before { border-color: var(--pe-accent); }
-.ymp-shell main .g-segmented-radio-group { padding: 0; border-radius: 8px; background-color: var(--pe-fill); }
-.ymp-shell main .g-segmented-radio-group__option::before, .ymp-shell main .g-segmented-radio-group__option::after { border-color: transparent !important; }
-.ymp-shell main :is(.g-segmented-radio-group__option_checked, .g-segmented-radio-group__option_checked .g-segmented-radio-group__option-text) { color: var(--pe-text) !important; font-weight: 500; }
-.ymp-shell main .g-segmented-radio-group__option_checked::after { inset: 2px; border: 0 !important; border-radius: 6px; background-color: var(--pe-base); box-shadow: 0 1px 2px #0000001a; }
-.ymp-shell .g-root_theme_dark main .g-segmented-radio-group__option_checked::after { background-color: #474747; }
+/* переключатель: одна общая плашка, которая переезжает к выбранному (место ставит main.js); до этого её рисует сам пункт */
+.ymp-shell main .g-segmented-radio-group { padding: 0; border-radius: 8px; background-color: var(--pe-fill); isolation: isolate; --ymp-pill: var(--pe-base); }
+.ymp-shell .g-root_theme_dark main .g-segmented-radio-group { --ymp-pill: #474747; }
+/* рамок и чёрточек нет ни в одном состоянии: иначе, угасая, они на миг светятся цветом текста */
+.ymp-shell main .g-segmented-radio-group__option::before { display: none; }
+.ymp-shell main .g-segmented-radio-group__option::after { inset: 2px; border: 0 solid transparent !important; border-radius: 6px !important; }
+.ymp-shell main .g-segmented-radio-group__option_checked::after { background-color: var(--ymp-pill); box-shadow: 0 1px 2px #0000001a; }
+.ymp-shell main .g-segmented-radio-group[data-ymp-pill] > .g-segmented-radio-group__option_checked::after { background-color: transparent; box-shadow: none; }
+.ymp-shell main .g-segmented-radio-group[data-ymp-pill]::before { content: ""; position: absolute; z-index: -1; top: 2px; bottom: 2px; left: 0; width: var(--ymp-w); border-radius: 6px; background-color: var(--ymp-pill); box-shadow: 0 1px 2px #0000001a; transform: translateX(var(--ymp-x)); transition: transform .22s cubic-bezier(.2, 0, 0, 1), width .22s cubic-bezier(.2, 0, 0, 1), opacity .15s; }
+.ymp-shell main .g-segmented-radio-group[data-ymp-pill="0"]::before { opacity: 0; }
+.ymp-shell main .g-segmented-radio-group[data-ymp-jump]::before { transition: opacity .15s; }
+@media (prefers-reduced-motion: reduce) { .ymp-shell main .g-segmented-radio-group[data-ymp-pill]::before { transition: none; } }
+/* выбранное чуть жирнее обводкой букв, а не начертанием: ширина та же, соседи не сдвигаются */
+.ymp-shell main :is(.g-segmented-radio-group__option_checked, .g-segmented-radio-group__option_checked .g-segmented-radio-group__option-text) { color: var(--pe-text) !important; }
+.ymp-shell main .g-segmented-radio-group__option_checked { -webkit-text-stroke: .35px currentColor; }
+.ymp-shell main .g-segmented-radio-group__option:has(.g-segmented-radio-group__option-control:focus-visible) { outline: 0; }
 .ymp-shell main .g-label_theme_normal { background-color: var(--pe-fill); color: var(--pe-text); }
 
 /* ---------- блоки: чуть темнее фона ---------- */
@@ -288,6 +299,7 @@ body.g-root_theme_dark {
 /* ---------- список игр ---------- */
 .ymp-shell .games-page { gap: 16px !important; }
 .ymp-shell .games-page > header { gap: 4px !important; margin-bottom: 4px; }
+.ymp-shell .games-table { overflow-x: auto; }
 .ymp-shell .games-table table { display: grid; grid-template-columns: var(--ymp-gt, minmax(150px, 3fr) repeat(2, minmax(84px, 1fr)) minmax(130px, 1.5fr) 56px); }
 .ymp-no-ruCisRating .games-table [class*="_id_ruCisRating"], .ymp-no-worldRating .games-table [class*="_id_worldRating"], .ymp-no-status .games-table [class*="_id_status"], .games-table tr[data-ymp-off], .games-filters [data-ymp-off] { display: none !important; }
 .ymp-shell .games-table :is(thead, tbody, tr) { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
@@ -315,7 +327,7 @@ body.g-root_theme_dark {
 
 /* отмечено несколько статусов: в общей строке не выбран ни один */
 .ymp-shell main .games-filters[data-ymp-mix] .g-segmented-radio-group__option_checked::after { opacity: 0; }
-.ymp-shell main .games-filters[data-ymp-mix] :is(.g-segmented-radio-group__option_checked, .g-segmented-radio-group__option_checked .g-segmented-radio-group__option-text) { font-weight: 400; }
+.ymp-shell main .games-filters[data-ymp-mix] .g-segmented-radio-group__option_checked { -webkit-text-stroke: 0; }
 .games-table[data-ymp-none]::after { content: "Под фильтр не подходит ни одна игра"; display: block; padding: 24px; text-align: center; color: var(--pe-sub); }
 
 /* ---------- финансы ---------- */

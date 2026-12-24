@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   if (window.__ympOn) return;
-  const NAV = window.__ympNav, nativeFetch = window.fetch;
+  const NAV = window.__ympNav, C = window.__ympCore, nativeFetch = window.fetch;
   const HOUR = 36e5, STORE = 'ymp-games-1';
   let kit = null, h, btn, ctx = {}, any = false, stuck = false, blocked = false;
   const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -39,6 +39,33 @@
         const all = Array.isArray(j.summary) ? j.summary : [], of = (re) => iso(all.find((x) => re.test(x.id + ' ' + x.label))?.value);
         return [of(/перв|first/i), of(/измен|обнов|last|chang|updat|modif/i)];
       }
+    },
+    // Какие отзывы уже были, помним сами: последние двадцать на тот момент, когда раздел открывали в прошлый раз.
+    // При первом знакомстве новых нет. Более старый отзыв, всплывший после удаления другого, новым не считаем.
+    rev: {
+      hash: 'reviews', api: 'game-reviews', ask: { sort: 'by_time', limit: 20 },
+      read(j, old) {
+        const all = list(j.reviews).map((r) => [String(r.id), +new Date(r.time ?? 0) || 0]), ids = all.map((x) => x[0]);
+        const total = j.reviewCount ?? j.listControls?.matchedCount ?? null;
+        if (!old?.ids) return { ids, floor: ids.length < 20 ? 0 : Math.min(...all.map((x) => x[1])), n: 0, total };
+        const n = all.filter(([id, t]) => !old.ids.includes(id) && t >= old.floor).length;
+        return { ids: old.ids, floor: old.floor, n, total };
+      }
+    },
+    // Метрики: в среднем за последние семь посчитанных дней и за семь до них. Консоль отстаёт на несколько дней, поэтому просим с запасом.
+    met: {
+      api: 'game-metrics/charts', get ask() { const to = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Moscow' }).format(new Date()); return { tab: 'game', dateFrom: C.addDays(to, -26), dateTo: to, device: '__total__', country: '__total__', chartIds: 'players,play_time_for_player,retention_d1' }; },
+      read(j) {
+        const line = (chart, id) => new Map((list(j.charts).find((c) => c.id === chart)?.series?.find((s) => s.id === id)?.points || []).filter((p) => p.y !== null && !p.partial).map((p) => [String(p.x).slice(0, 10), p.y]));
+        const all = line('players', 'total'), fresh = line('players', 'new');
+        const mean = (map, by) => {
+          const end = [...map.keys()].sort().pop();
+          if (!end) return null;
+          const week = (from) => { let sum = 0, w = 0; for (let i = 0; i < 7; i++) { const d = C.addDays(end, -from - i), k = by ? by.get(d) || 0 : 1; if (map.has(d)) { sum += map.get(d) * k; w += k; } } return w ? sum / w : null; };
+          return [week(0), week(7)];
+        };
+        return { all: mean(all), fresh: mean(fresh), time: mean(line('play_time_for_player', 'total'), all), d1: mean(line('retention_d1', 'retention'), fresh) };
+      }
     }
   };
   const RUN = ['media', 'build', 'promo'];
@@ -60,7 +87,7 @@
   const keep = () => { try { localStorage.setItem(STORE, JSON.stringify({ ...disk(), [own.org]: own.by })); } catch { /* нет места */ } };
   function seen({ q, headers }) {
     const org = q.get('organization');
-    if (own.org !== org) { own = blank(org); own.by = disk()[org] || {}; rows.clear(); lists.clear(); pages.clear(); must = new Set(); mix = cats = null; }
+    if (own.org !== org) { own = blank(org); own.by = disk()[org] || {}; news = recall(org); rows.clear(); lists.clear(); pages.clear(); must = new Set(); mix = cats = aimed = null; }
     sess = { q, headers };
   }
   async function get(path, extra, more) {
@@ -72,23 +99,66 @@
     return res.json();
   }
   const note = (o, id, k, items) => { (o.by[id] ||= {})[k] = [Date.now(), items]; };
+
+  // ---------- что изменилось с прошлого раза ----------
+  // Сравниваем свежие ответы с тем, что запомнили раньше: рейтинг, статус, тесты и акции. Записи живут две недели.
+  const NEWS = 'ymp-news-1', RATE = [['ruCis', 'Рейтинг в РФ и СНГ'], ['world', 'Рейтинг в мире']];
+  let news = recall(''), saving = 0;
+  function recall(org) {
+    let n = {};
+    try { n = JSON.parse(localStorage.getItem(NEWS))?.[org] || {}; } catch { /* пусто */ }
+    return { org, read: n.read || 0, base: n.base || {}, log: (Array.isArray(n.log) ? n.log : []).filter((x) => Date.now() - x.at < 336 * HOUR), open: false };
+  }
+  function save() {
+    saving ||= setTimeout(() => {
+      saving = 0;
+      try { const { org, read, base, log } = news; localStorage.setItem(NEWS, JSON.stringify({ ...JSON.parse(localStorage.getItem(NEWS) || '{}'), [org]: { read, base, log } })); } catch { /* нет места */ }
+    }, 300);
+  }
+  const say = (id, hash, text, tone) => { news.log = [{ at: Date.now(), id, hash, text, tone }, ...news.log].slice(0, 60); save(); };
+  function meet(r) {
+    const id = String(r.id), had = news.base[id], s = (r.statuses || []).map((x) => x.label).join(', ');
+    rows.set(id, r);
+    const rate = RATE.map(([k]) => { const v = parseFloat(String(r.ratings?.find((x) => x.id === k)?.value ?? '').replace(',', '.')); return Number.isNaN(v) ? null : v; });
+    if (!had) { news.base[id] = { s, rate }; save(); return; }
+    if (had.s !== s) { if (s) say(id, 'panel', 'Статус: ' + s); had.s = s; save(); }
+    // рейтинг каждый день ходит на единицу туда-сюда, сообщаем со сдвига в три
+    RATE.forEach(([, name], i) => {
+      const a = had.rate[i], b = rate[i];
+      if (b === null || (a !== null && Math.abs(b - a) < 3)) return;
+      if (a !== null) say(id, 'panel', `${name}: был ${a}, стал ${b}`, Math.sign(b - a));
+      had.rate[i] = b; save();
+    });
+  }
+  function compare(id, k, old, fresh) {
+    if (!RUN.includes(k) || !old) return;
+    const name = (x) => KINDS[k].one + (x[0] ? ` «${x[0]}»` : ''), has = (all, x) => all.some((y) => y[0] === x[0]);
+    for (const x of fresh) if (!has(old, x)) say(id, KINDS[k].hash, name(x) + ': ' + (x[1] || 'идёт').toLowerCase());
+    for (const x of old) if (!has(fresh, x)) say(id, KINDS[k].hash, name(x) + ': больше не идёт');
+  }
   let timer = 0;
   const again = () => { timer ||= setTimeout(() => { timer = 0; kit?.again(); }, 150); };
   // Игры на экране первыми. Где что-то идёт, сверяем раз в час, остальные тесты и акции раз в три часа, даты два раза в день.
   function pull(ids) {
-    const o = own, now = Date.now(), todo = [], need = [...(shown('upd') || shown('add') ? ['dates'] : []), ...RUN];
+    const o = own, now = Date.now(), todo = [], need = [...(shown('upd') || shown('add') ? ['dates'] : []), ...RUN, ...(MET.some(shown) ? ['met'] : []), ...(kit.st.cols.rev === false ? [] : ['rev'])];
     if (o.busy || now < o.halt || !ctx.idle) return;
-    for (const id of ids) if (rows.get(id)?.canOpen !== false) for (const k of need) { const x = o.by[id]?.[k]; if (!x || now - x[0] > (k === 'dates' ? 12 : x[1].length ? 1 : 3) * HOUR) todo.push([id, k]); }
+    for (const id of ids) if (rows.get(id)?.canOpen !== false) for (const k of need) { const x = o.by[id]?.[k]; if (!x || (k === 'rev' && x[1].total === undefined) || now - x[0] > (k === 'dates' ? 12 : k === 'rev' || x[1].length ? 1 : 3) * HOUR) todo.push([id, k]); }
     if (!todo.length) return;
+    const late = (k) => (k === 'rev' ? 2 : k === 'met' ? 1 : 0);
+    todo.sort((a, b) => late(a[1]) - late(b[1]));      // метрики и отзывы последними, чтобы не задерживать тесты и даты
     o.busy = true;
     let done = 0;
     const work = async () => {
       for (let x; o === own && o.bad < 3 && document.querySelector('main .games-page') && (x = todo.shift());) {
         const [id, k] = x, K = KINDS[k];
         try {
-          note(o, id, k, K.read(await (K.api ? get(K.api, { game: id, ...K.ask }) : get(`games/${id}/published`, {}, { 'X-Console-Version-Layout': '1', 'X-Console-Archive-Actions': '1' }))));
+          const j = await (K.api ? get(K.api, { game: id, ...K.ask }) : get(`games/${id}/published`, {}, { 'X-Console-Version-Layout': '1', 'X-Console-Archive-Actions': '1' })), old = o.by[id]?.[k]?.[1], fresh = K.read(j, old);
+          if (o === own) compare(id, k, old, fresh);
+          note(o, id, k, fresh);
         } catch (e) {
-          if (e.status === 403 || e.status === 404) note(o, id, k, k === 'dates' ? ['', ''] : []); else o.bad++;
+          if (e.status === 403 || e.status === 404) note(o, id, k, k === 'dates' ? ['', ''] : k === 'rev' ? { n: 0, total: null } : k === 'met' ? {} : []);
+          else if (k === 'met') (o.by[id] ||= {}).met = [Date.now() - 2.7 * HOUR, o.by[id].met?.[1] || {}];      // метрики считаются долго: спросим через двадцать минут
+          else o.bad++;
         }
         if (++done % 12 === 0 && o === own) keep();
         again();
@@ -108,12 +178,32 @@
     if (j.pagination?.totalItems > j.rows?.length) { if (own.by[game]) delete own.by[game][k]; return; }
     try { note(own, game, k, KINDS[k].read(j)); keep(); } catch { /* незнакомый ответ */ }
   }
+  // Новые отзывы одной игры для её меню. Открыли раздел: всё, что в нём есть, больше не новое.
+  const tried = new Map();
+  const askRev = (id, old) => { const o = own; tried.set(id, Date.now()); return get('game-reviews', { game: id, ...KINDS.rev.ask }).then((j) => { note(o, id, 'rev', KINDS.rev.read(j, old ? o.by[id]?.rev?.[1] : null)); if (o === own) { keep(); again(); } }).catch(() => {}); };
+  const atReviews = () => /^#reviews\b/.test(location.hash);
+  function reviews(id) {
+    if (!sess || !id || atReviews()) return 0;
+    const x = own.by[id]?.rev;
+    if ((!x || Date.now() - x[0] > HOUR / 6) && !(Date.now() - tried.get(id) < HOUR / 6)) askRev(id, true);
+    return x?.[1].n || 0;
+  }
+  let opened = '';
+  function read(id) {
+    const key = id + '|' + Math.floor(Date.now() / 6e4), x = own.by[id]?.rev;
+    if (!id || opened === key) return;
+    opened = key;
+    if (x) x[1].n = 0;
+    askRev(id, false);
+  }
+  const plus = (n) => '+' + (n >= 20 ? '20' : n);
+  const newRev = (n) => (n >= 20 ? 'Новых отзывов 20 или больше' : 'Новых отзывов: ' + n);
   const listKey = (q) => [q.get('q') || '', q.get('filter') || ''].join('|');
   async function roster(q, total) {
     const key = listKey(q), had = lists.get(key);
     if (had && Date.now() - had.at < 6e4 && had.ids.length === total) return had.ids;
     const ids = [];
-    for (let n = 0; n * 50 < total; n++) for (const r of list((await get('games', { pageNumber: n, pageSize: 50, q: q.get('q'), filter: q.get('filter') })).rows)) { rows.set(String(r.id), r); ids.push(String(r.id)); }
+    for (let n = 0; n * 50 < total; n++) for (const r of list((await get('games', { pageNumber: n, pageSize: 50, q: q.get('q'), filter: q.get('filter') })).rows)) { meet(r); ids.push(String(r.id)); }
     const all = [...new Set(ids)];
     lists.set(key, { at: Date.now(), ids: all });
     return all;
@@ -126,7 +216,7 @@
     try {
       const j = await res.clone().json(), plain = list(j.rows).map((r) => String(r.id)), key = listKey(q);
       if (q.get('organization') !== own.org) return res;
-      j.rows.forEach((r) => rows.set(String(r.id), r));
+      j.rows.forEach(meet);
       const at = { q, key, no: j.pageNumber, size: j.pageSize, total: j.totalItems, paged: j.totalItems > plain.length };
       if (!at.paged) lists.set(key, { at: Date.now(), ids: plain });
       if (!at.paged || stuck || !arranged()) { pages.set(plain.join(), at); return res; }
@@ -141,6 +231,7 @@
     kit ||= k;
     const name = url.pathname.split('/console/api/')[1] || '';
     if (name === 'games') return page(p, url.searchParams);
+    if (name === 'game-reviews' && atReviews()) read(url.searchParams.get('game'));
     if (/^(ab-media|ab-build|game-promos|games\/\d+\/published)$/.test(name)) p.then((x) => (x.ok ? x.clone().json() : null)).then((j) => { if (j) learn(name, url.searchParams, j); }).catch(() => {});
     return p;
   }
@@ -151,6 +242,7 @@
       const c = f.memoizedProps?.client;
       if (typeof c?.refetchQueries !== 'function') continue;
       const predicate = (x) => Array.isArray(x.queryKey) && x.queryKey[x.queryKey.length - 1] === 'games';
+      hold();
       c.removeQueries({ predicate, type: 'inactive' }); c.refetchQueries({ predicate, type: 'active' });
       return true;
     }
@@ -158,9 +250,10 @@
   }
 
   // ---------- столбцы, порядок и фильтр ----------
-  const COLS = { inc: 'Доход', ruCisRating: 'Рейтинг в РФ и СНГ', worldRating: 'Рейтинг в мире', upd: 'Обновлена', add: 'Добавлена', run: 'Тесты и акции', status: 'Статус' };
-  const WIDE = { inc: 'minmax(92px, 1fr)', ruCisRating: 'minmax(74px, .95fr)', worldRating: 'minmax(74px, .95fr)', upd: 'minmax(100px, 1fr)', add: 'minmax(100px, 1fr)', run: 'minmax(88px, 1fr)', status: 'minmax(128px, 1.9fr)' };
-  const HINT = { name: ['От А до Я', 'От Я до А'], upd: ['Сначала новые', 'Сначала старые'], add: ['Сначала новые', 'Сначала старые'], run: ['Сначала с тестами', 'Сначала без тестов'], status: ['По алфавиту', 'В обратном порядке'] };
+  const COLS = { inc: 'Доход', week: 'Рост за неделю', all: 'Игроки в день', fresh: 'Новые в день', time: 'Время в игре', d1: 'Retention D1', per: 'Доход с 1000 игроков', ruCisRating: 'Рейтинг в РФ и СНГ', worldRating: 'Рейтинг в мире', upd: 'Обновлена', add: 'Добавлена', run: 'Тесты и акции', rev: 'Отзывы', status: 'Статус' };
+  const MET = ['all', 'fresh', 'time', 'd1', 'per'], UNIT = { time: 'мин', d1: '%', per: '₽' };
+  const WIDE = { ...Object.fromEntries(MET.map((k) => [k, 'minmax(84px, .9fr)'])), inc: 'minmax(92px, 1fr)', week: 'minmax(80px, .9fr)', rev: 'minmax(84px, .8fr)', ruCisRating: 'minmax(74px, .95fr)', worldRating: 'minmax(74px, .95fr)', upd: 'minmax(100px, 1fr)', add: 'minmax(100px, 1fr)', run: 'minmax(88px, 1fr)', status: 'minmax(86px, .9fr)' };
+  const HINT = { name: ['От А до Я', 'От Я до А'], week: ['Сначала выросли', 'Сначала упали'], upd: ['Сначала новые', 'Сначала старые'], add: ['Сначала новые', 'Сначала старые'], run: ['Сначала с тестами', 'Сначала без тестов'], rev: ['Сначала с новыми', 'Сначала без новых'], status: ['По алфавиту', 'В обратном порядке'] };
   const now = () => Date.now() / 1000;
   const items = (id, k) => (own.by[id]?.[k]?.[1] || []).filter((x) => !x[3] || x[3] > now());
   const kinds = (id) => RUN.filter((k) => items(id, k).length);
@@ -180,9 +273,31 @@
     const at = stat.all.filter((v) => v !== stat.away && cats.by.get(v)?.has(id));
     return at.length ? at.some((v) => mix.includes(v)) : stat.all.every((v) => mix.includes(v) !== (v === stat.away));
   }
+  // [сейчас, неделей раньше]; undefined: ещё не загрузилось
+  function measure(id, k) {
+    const m = own.by[id]?.met?.[1];
+    if (!m) return undefined;
+    if (k !== 'per') return m[k] || null;
+    const sum = ctx.weekSum?.(id), n = m.all?.[0];
+    return n && sum !== null && sum !== undefined ? [(sum / (n * 7)) * 1000] : null;
+  }
+  const WHAT = { all: 'Игроков в день', fresh: 'Новых игроков в день', time: 'Среднее время в игре за день', d1: 'Доля новых игроков, вернувшихся на следующий день', per: 'Доход на 1000 игроков в день' };
+  function metric(id, k) {
+    const v = measure(id, k), hide = k === 'per' && kit.st.hide;
+    if (!v || v[0] === null) return h('span', { class: 'ymp-mut', title: v === undefined ? 'Загружается' : 'Консоль не отдала данные' }, v === undefined ? '…' : '—');
+    const say = (x) => C.fmt(['all', 'fresh'].includes(k) && x >= 10 ? Math.round(x) : x, UNIT[k] || ''), r = v[1] ? v[0] / v[1] - 1 : null, p = r === null ? 0 : Math.round(Math.abs(r) * 100);
+    return [h('span', { class: 'ymp-inc-v', title: `${WHAT[k]}, в среднем за последние 7 дней` + (v[1] ? `. Неделей раньше ${say(v[1])}` : '') }, hide ? '•••' : say(v[0])),
+      r === null ? null : h('span', { class: 'ymp-d', 'data-tone': p ? Math.sign(r) : 0 }, r >= 9.995 ? '×' + Math.round(r + 1) : p ? (r > 0 ? '+' : '−') + p + '%' : '0%')];
+  }
   const picked = () => !!(mix || must.size), fits = (id) => (!must.size || kinds(id).some((k) => must.has(k))) && inMix(id);
   // «Тесты и акции» показываем сами, только когда где-то что-то идёт
-  const shown = (id) => (id === 'inc' && !ctx.sum ? false : kit.st.cols[id] ?? (id === 'run' ? any : id !== 'add'));
+  // Новые столбцы сами появляются только на широком экране, остальные включают в «Столбцах»
+  const MONEY = ['inc', 'week', 'per'], roomy = matchMedia('(min-width: 1240px)');
+  const vast = matchMedia('(min-width: 1400px)');
+  for (const m of [roomy, vast]) m.addEventListener('change', () => kit?.again());
+  const AUTO = { rev: roomy, week: roomy, all: vast, time: vast };
+  const see = (cols, id) => (MONEY.includes(id) && !ctx.sum ? false : cols?.[id] ?? (id === 'run' ? any : AUTO[id] ? AUTO[id].matches : id !== 'add' && !MET.includes(id)));
+  const shown = (id) => see(kit?.st.cols, id);
   const up = (by) => (by === 'name' || by === 'status' ? 1 : -1);      // куда сортирует первое нажатие
   const order = () => { const s = blocked ? null : kit?.st.sort; return s && (s.by === 'name' || shown(s.by)) ? s : null; };
   const arranged = () => !!(kit?.st.on && (picked() || order()));
@@ -190,6 +305,9 @@
     const r = rows.get(id);
     if (by === 'name') return r?.title || null;
     if (by === 'inc') return ctx.sum && !ctx.sum.wait ? ctx.sum.games.get(id) || 0 : null;
+    if (by === 'week') return ctx.grow?.(id) ?? null;
+    if (by === 'rev') { const x = own.by[id]?.rev?.[1]; return x ? x.n * 1e8 + (x.total || 0) : null; }
+    if (MET.includes(by)) return measure(id, by)?.[0] ?? null;
     if (by === 'upd' || by === 'add') return own.by[id]?.dates?.[1][by === 'add' ? 0 : 1] || null;
     if (by === 'run') return kinds(id).reduce((a, k) => a + 8 + (4 >> RUN.indexOf(k)), 0);   // сначала где идёт больше, одинаковые рядом
     if (by === 'status') return (r?.statuses || []).map((s) => s.label).join(' ') || null;
@@ -233,7 +351,7 @@
   // Раздел игры открываем через родную ссылку в этой же строке, чтобы страница не загружалась заново
   function jump(e, id, hash) {
     e.stopPropagation();
-    const a = e.currentTarget.closest('tr')?.querySelector('.game-open'), url = e.currentTarget.href;
+    const a = document.querySelector(`.games-table .game-open[href$="/games/${id}"], .games-table .game-open[href*="/games/${id}?"], .games-table .game-open[href*="/games/${id}#"]`), url = e.currentTarget.href;
     if (!a || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
     e.preventDefault(); a.click();
     let n = 0;
@@ -244,12 +362,20 @@
   function cell(id, k) {
     if (!id) return h('span', { class: 'ymp-bone w0' });
     if (k === 'inc') return ctx.income(id);
+    if (k === 'week') return ctx.week(id);
+    if (MET.includes(k)) return metric(id, k);
+    if (k === 'rev') {
+      const x = own.by[id]?.rev?.[1];
+      if (!x || (!x.n && !x.total)) return h('span', { class: 'ymp-mut', title: x ? 'Отзывов нет' : 'Загружается' }, x ? '—' : '…');
+      const title = [x.total ? 'Всего отзывов: ' + C.num(x.total) : '', x.n ? newRev(x.n) : 'Новых нет'].filter(Boolean).join('. ');
+      return h('a', { class: 'ymp-revs', href: `/console/games/${id}#reviews`, title, 'aria-label': title, 'data-k': 'rev' + id, onclick: (e) => jump(e, id, 'reviews') }, x.total ? h('span', {}, C.num(x.total)) : null, x.n ? h('span', { class: 'ymp-new' }, plus(x.n)) : null);
+    }
     if (k === 'run' && !kinds(id).length) return h('span', { class: 'ymp-mut', title: known(id) ? 'Сейчас ничего не идёт' : 'Загружается' }, known(id) ? '—' : '…');
     if (k === 'run') return h('div', { class: 'ymp-runs' }, kinds(id).map((x) => h('a', { class: `ymp-run ymp-t${KINDS[x].tone}`, href: `/console/games/${id}#${KINDS[x].hash}`, title: tell(id, x), 'aria-label': tell(id, x), 'data-k': x + id, onclick: (e) => jump(e, id, KINDS[x].hash) }, NAV.icon(KINDS[x].icon))));
     const d = own.by[id]?.dates?.[1], v = d?.[k === 'add' ? 0 : 1];
     return v ? h('span', { title: k === 'add' ? 'Первая публикация' : 'Последнее изменение' }, day(v)) : h('span', { class: 'ymp-mut' }, d ? '—' : '…');
   }
-  const sigOf = (id, k) => (!id ? 'x' : k === 'inc' ? ctx.incomeSig(id) : k === 'run' ? known(id) + RUN.map((x) => tell(id, x)).join('|') : String(own.by[id]?.dates?.[1]));
+  const sigOf = (id, k) => (!id ? 'x' : k === 'inc' ? ctx.incomeSig(id) : k === 'week' ? ctx.weekSig(id) : k === 'rev' ? [own.by[id]?.rev?.[1].n, own.by[id]?.rev?.[1].total].join() : MET.includes(k) ? [String(measure(id, k)), measure(id, k) === undefined, kit.st.hide].join('|') : k === 'run' ? known(id) + RUN.map((x) => tell(id, x)).join('|') : String(own.by[id]?.dates?.[1]));
   function fill(tr, cols, tag) {
     const id = tag === 'td' ? idOf(tr) : 'head', kind = tag === 'th' ? 'header-cell' : 'cell';
     for (const old of tr.querySelectorAll(':scope > .ymp-gcell')) if (!cols.includes(old.dataset.c)) old.remove();
@@ -268,27 +394,106 @@
       prev = td;
     }
   }
+  // Статусы значками, чтобы игра занимала одну строку. Сами плашки родные: текст остаётся в них и виден по наведению, незнакомый статус показываем словами.
+  const STATE = [['away', /снят|unpublish|withdrawn/i], ['no', /отклон|отказ|reject|declin/i], ['wait', /провер|модерац|review|moderat|check/i], ['draft', /чернов|draft/i], ['live', /опублик|publish/i]];
+  function badge(tr) {
+    for (const n of tr.querySelectorAll('.game-status-label')) {
+      const text = n.textContent.trim(), k = STATE.find((x) => x[1].test(text))?.[0];
+      if (!k) { if (n.dataset.ympSt) { delete n.dataset.ympSt; n.removeAttribute('title'); } } else { if (n.dataset.ympSt !== k) n.dataset.ympSt = k; if (n.title !== text) n.title = text; }
+    }
+  }
+  // Пока консоль загружает другой список, она стирает строки и мигает серыми заглушками. Вместо них оставляем прежние строки,
+  // а новые показываем, когда готовы и столбцы, и иконки: игры переезжают на свои места, таблица плавно меняет высоту.
+  let held = null;
+  const boxOf = () => { const t = document.querySelector('main .games-page .games-table'); return t?.closest('.games-page > *') || null; };
+  const seenRows = (box) => [...box.querySelectorAll('tbody > tr')].filter((r) => idOf(r) && r.getClientRects().length);
+  const busy = (box) => box.classList.contains('games-results-loading');
+  const rowsOf = (box) => [...box.querySelectorAll('tbody > tr')].map(idOf).filter(Boolean).join();
+  function drop() {
+    if (!held) return;
+    held.eye.disconnect(); clearTimeout(held.timer); held.ghost.remove();
+    held.box.removeAttribute('data-ymp-held'); held.box.style.removeProperty('--ymp-hold');
+    held = null;
+  }
+  function hold() {
+    const box = kit?.st.on && boxOf(), trs = box && !box.dataset.ympHeld ? seenRows(box) : [];
+    if (held?.shown || !box || busy(box) || !rowsOf(box)) return;
+    drop();
+    const r = box.getBoundingClientRect(), ghost = box.cloneNode(true);
+    for (const n of [ghost, ...ghost.querySelectorAll('*')]) for (const a of ['id', 'data-k', 'data-qa', 'popovertarget', 'name']) n.removeAttribute(a);
+    ghost.classList.add('ymp-ghost'); ghost.inert = true; ghost.style.height = r.height + 'px'; ghost.style.overflow = 'hidden'; ghost.setAttribute('aria-hidden', 'true');
+    const me = held = { box, ghost, ids: rowsOf(box), high: r.height, wide: r.width, tops: new Map(trs.map((x) => [idOf(x), x.getBoundingClientRect().top - r.top])), shown: false, timer: setTimeout(drop, 1500) };
+    me.eye = new MutationObserver(() => {
+      if (held !== me) return;
+      if (!box.isConnected) return drop();
+      if (busy(box)) {
+        if (me.shown) return;
+        me.shown = true; clearTimeout(me.timer); me.timer = setTimeout(drop, 8000);
+        box.style.setProperty('--ymp-hold', me.wide + 'px'); box.dataset.ympHeld = '1'; box.after(ghost);
+      } else if (!me.ready && (me.shown || rowsOf(box) !== me.ids)) { me.ready = true; swap(me); }
+    });
+    me.eye.observe(box.parentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  }
+  async function swap(me) {
+    kit.again();
+    const pics = me.shown ? [...me.box.querySelectorAll('tbody img')].filter((x) => !x.complete) : [];
+    if (pics.length) await Promise.race([Promise.allSettled(pics.map((x) => x.decode())), new Promise((ok) => setTimeout(ok, 300))]);
+    if (held !== me) return;
+    if (busy(me.box)) { me.ready = false; return; }       // список уже просят заново: ждём его
+    const { box, tops, high } = me;
+    drop(); still(box);
+    if (calm()) return;
+    const r = box.getBoundingClientRect(), moves = seenRows(box).map((x) => [x, tops.get(idOf(x)), x.getBoundingClientRect().top - r.top]);
+    stretch(box, high, r.height);
+    for (const [x, was, now] of moves) if (was === undefined) x.animate([{ opacity: 0 }, { opacity: 1 }], { ...MOVE, id: 'ymp' }); else if (was !== now) x.animate([{ transform: `translateY(${was - now}px)` }, { transform: 'none' }], { ...MOVE, id: 'ymp' });
+  }
+  // Нажали ещё раз, не дождавшись: продолжаем с той высоты и тех мест, что видны сейчас
+  const still = (box) => { for (const n of [box, ...box.querySelectorAll('tbody > tr')]) for (const a of n.getAnimations()) if (a.id === 'ymp') a.cancel(); };
+  const stretch = (box, a, b) => { if (Math.abs(a - b) > 1) box.animate([{ height: a + 'px', overflow: 'hidden' }, { height: b + 'px', overflow: 'hidden' }], { ...MOVE, id: 'ymp' }); };
+  document.addEventListener('click', (e) => { if (e.target.closest?.('.games-filters, .games-pagination')) hold(); }, true);
+  document.addEventListener('input', (e) => { if (e.target.closest?.('.games-search')) hold(); }, true);
   // Строки переезжают на новое место, а не перескакивают
   function glide(trs, change) {
+    const box = calm() ? null : boxOf(), high = box?.getBoundingClientRect().height;
+    slide(trs, () => { if (box) still(box); change(); });
+    if (box) stretch(box, high, box.getBoundingClientRect().height);
+  }
+  function slide(trs, change) {
     const top = (r) => (r.getClientRects().length ? r.getBoundingClientRect().top : null), was = calm() ? null : trs.map(top);
     change();
     if (was) trs.forEach((r, i) => {
       const t = top(r);
       if (t === null || t === was[i]) return;
-      r.animate(was[i] === null ? [{ opacity: 0 }, { opacity: 1 }] : [{ transform: `translateY(${was[i] - t}px)` }, { transform: 'none' }], MOVE);
+      r.animate(was[i] === null ? [{ opacity: 0 }, { opacity: 1 }] : [{ transform: `translateY(${was[i] - t}px)` }, { transform: 'none' }], { ...MOVE, id: 'ymp' });
     });
   }
+  // Включили или выключили столбец: остальные плавно разъезжаются, новый проявляется
+  const place = (td, i, all) => td.dataset.c || td.className.match(/_id_(\w+Rating|status)\b/)?.[1] || (!i ? 'name' : i === all.length - 1 ? 'menu' : '');
+  const spots = (tr) => new Map([...tr.children].map((td, i, all) => [place(td, i, all), td]).filter(([k, td]) => k && td.getClientRects().length));
+  function part(tr, trs, change) {
+    const was = new Map([...spots(tr)].map(([k, th]) => [k, th.getBoundingClientRect().left]));
+    change();
+    const now = new Map([...spots(tr)].map(([k, th]) => [k, th.getBoundingClientRect().left]));
+    for (const r of [tr, ...trs.filter((x) => x.getClientRects().length).slice(0, 30)]) for (const [k, td] of spots(r)) {
+      const by = was.has(k) ? was.get(k) - now.get(k) : null;
+      if (by) td.animate([{ transform: `translateX(${by}px)` }, { transform: 'none' }], MOVE); else if (by === null) td.animate([{ opacity: 0 }, { opacity: 1 }], MOVE);
+    }
+  }
+  let lined = '';
   let last = '', asked = '', before = [];
   function sync(k, c) {
     kit = k; ({ h, btn } = k); ctx = c;
     const html = document.documentElement, root = document.querySelector('main .games-page'), table = root?.querySelector('.games-table');
     if (!root || !c.on || !sess) {
-      root?.querySelectorAll('.ymp-gcell, .ymp-sort, .ymp-cfg, .ymp-only').forEach((n) => n.remove());
+      drop();
+      root?.querySelectorAll('.ymp-gcell, .ymp-sort, .ymp-cfg, .ymp-only, .ymp-view, .ymp-news').forEach((n) => n.remove());
+      root?.querySelector('.games-table')?.removeAttribute('data-ymp-dense');
+      root?.querySelectorAll('[data-ymp-st]').forEach((n) => { delete n.dataset.ympSt; n.removeAttribute('title'); });
       root?.querySelectorAll('.games-filters [data-ymp-off]').forEach((n) => n.removeAttribute('data-ymp-off'));
       root?.querySelector('.games-filters')?.removeAttribute('data-ymp-mix');
       root?.querySelectorAll('tbody > tr').forEach((r) => { r.style.removeProperty('order'); r.removeAttribute('data-ymp-off'); });
-      html.style.removeProperty('--ymp-gt');
-      if (!root) document.querySelectorAll('#ymp-cols, #ymp-only').forEach((n) => n.remove());
+      html.style.removeProperty('--ymp-gt'); lined = '';
+      if (!root) document.querySelectorAll('#ymp-cols, #ymp-only, #ymp-view, #ymp-news').forEach((n) => n.remove());
       for (const id of Object.keys(COLS)) html.classList.remove('ymp-no-' + id);
       // вид Яндекса: если показана собранная нами страница, просим консоль вернуть свою
       const now = root && !c.on ? [...root.querySelectorAll('.games-table tbody > tr')].map(idOf).filter(Boolean).join() : '';
@@ -302,11 +507,17 @@
     const chosen = [...must].join() + '/' + (mix ? mix.join() + !!cats?.by : '');
     any = must.size > 0 || all.some((id) => kinds(id).length);
     const cols = Object.keys(COLS).filter(shown);
-    for (const id of Object.keys(COLS)) html.classList.toggle('ymp-no-' + id, !shown(id));
-    html.style.setProperty('--ymp-gt', ['minmax(136px, 3fr)', ...cols.map((id) => WIDE[id]), '52px'].join(' '));
-    const tr = table?.querySelector('thead > tr');
-    if (tr) { fill(tr, cols, 'th'); if (real.length) head(tr, cols); }
-    trs.forEach((r) => fill(r, cols, 'td'));
+    const tr = table?.querySelector('thead > tr'), lay = () => {
+      for (const id of Object.keys(COLS)) html.classList.toggle('ymp-no-' + id, !shown(id));
+      // включено много столбцов: отступы меньше, а название игры не сжимаем
+      const dense = cols.length > 10;
+      table?.toggleAttribute('data-ymp-dense', dense);
+      html.style.setProperty('--ymp-gt', [dense ? 'minmax(196px, 3fr)' : 'minmax(136px, 3fr)', ...cols.map((id) => (dense ? WIDE[id].replace(/\d+/, (n) => n - 8) : WIDE[id])), '52px'].join(' '));
+      if (tr) { fill(tr, cols, 'th'); if (real.length) head(tr, cols); }
+      trs.forEach((r) => { fill(r, cols, 'td'); badge(r); });
+    };
+    if (tr && lined && real.length && lined !== cols.join() && !calm()) part(tr, trs, lay); else lay();
+    lined = real.length ? cols.join() : lined;
 
     // порядок и фильтр на этой странице
     const want = arranged() ? arrange(real) : real, sig = [real.join(), order() ? want.join() : '', chosen].join('|');
@@ -319,11 +530,11 @@
     if (sig === last || last.split('|')[0] !== real.join()) settle(); else glide(trs, settle);
     last = sig;
 
-    filter(root, all); columns();
+    filter(root, all); columns(root); changes(root);
     if (at?.paged && !lists.get(at.key)) { if (!at.sent) { at.sent = true; roster(at.q, at.total).then(again, () => {}); } }
     if (real.length) pull([...new Set([...real, ...all])]);
     // список разбит на страницы: проверяем, те ли игры показаны, и если нет, просим страницу перечитать его
-    const s = order(), raw = s && (s.by === 'inc' ? ctx.sum?.wait : ['upd', 'add', 'run'].includes(s.by) && own.busy);
+    const s = order(), raw = s && (s.by === 'inc' ? ctx.sum?.wait : s.by === 'week' ? ctx.weekWait : ['upd', 'add', 'run', 'rev', ...MET].includes(s.by) && own.busy);
     if (!at?.paged || raw || stuck || (mix && !cats?.by)) return;
     const full = arranged() ? lists.get(at.key)?.ids : null, need = full ? arrange(full).slice(at.no * at.size, (at.no + 1) * at.size).join() : '';
     if (arranged() ? !full || need === real.join() : !at.made) { asked = ''; return; }
@@ -341,19 +552,103 @@
       const hide = () => n.hidePopover();
       n.addEventListener('beforetoggle', (e) => {
         const r = document.querySelector(`[popovertarget="${id}"]`)?.getBoundingClientRect(), wide = document.body.getBoundingClientRect().right;
-        if (r) { n.style.top = r.bottom + 6 + 'px'; n.style[side] = Math.max(8, side === 'left' ? r.left : wide - r.right) + 'px'; }
+        if (r) { n.style.top = r.bottom + 6 + 'px'; n.style[side] = `max(8px, min(${side === 'left' ? r.left : wide - r.right}px, 100vw - var(--ymp-w, 0px) - 8px))`; n.style.setProperty('--ymp-top', r.bottom + 14 + 'px'); }
         if (e.newState === 'open') addEventListener('scroll', hide, { once: true, passive: true }); else removeEventListener('scroll', hide);
       });
       document.body.append(n);
     }
-    if (n.dataset.sig !== sig) { n.dataset.sig = sig; n.replaceChildren(...make(n)); }
+    if (n.dataset.sig !== sig) { const at = n.querySelector('.ymp-colset')?.scrollTop; n.dataset.sig = sig; n.replaceChildren(...make(n)); if (at) n.querySelector('.ymp-colset').scrollTop = at; }
   }
-  function columns() {
-    const list = Object.keys(COLS).filter((id) => id !== 'inc' || ctx.sum), on = list.map(shown);
-    pop('ymp-cols', 'Столбцы', on.join() + list.length, 'right', () => list.map((id, i) => btn({ class: 'ymp-opt', role: 'checkbox', 'aria-checked': String(on[i]), 'data-k': 'c' + id, onclick: () => {
-      const { st, set } = kit, cols = { ...st.cols, [id]: !on[i] };
-      set({ cols, ...(on[i] && st.sort?.by === id ? { sort: null } : {}) });
-    } }, h('span', { class: 'ymp-tick' }, NAV.icon(TICK)), COLS[id])));
+  // Заготовки: готовые наборы столбцов. Галочки меняют таблицу сразу, но в заготовке остаются только после «Сохранить»;
+  // выбрали другую, не сохранив: прежняя осталась какой была.
+  const only = (...ids) => Object.fromEntries(Object.keys(COLS).map((id) => [id, ids.includes(id)]));
+  const PACKS = {
+    base: ['Обычный', {}],
+    money: ['Доход', only('inc', 'week', 'per', 'all', 'run', 'status')],
+    crowd: ['Игроки', only('all', 'fresh', 'time', 'd1', 'ruCisRating', 'worldRating', 'rev', 'status')],
+    full: ['Все', only(...Object.keys(COLS))]
+  };
+  const GROUPS = [['Доход', ['inc', 'week', 'per']], ['Игроки', ['all', 'fresh', 'time', 'd1']], ['Оценки', ['ruCisRating', 'worldRating', 'rev']], ['Об игре', ['status', 'run', 'upd', 'add']]];
+  let naming = null, doomed = '';      // имя новой заготовки, пока его вводят; своя заготовка, удаление которой ждёт второго нажатия
+  // Своя заготовка помнит весь вид: столбцы, фильтр и сортировку. Готовые меняют только столбцы.
+  // Ушли из своей в готовую: фильтр и порядок возвращаются к тем, что были до неё (st.prior), чтобы игры не остались скрытыми.
+  let showing = null, aim = null, aimed = null, called = new Map();      // что показывает фильтр сейчас; как его поменять; для какой страницы он уже выставлен; названия статусов
+  const PLAIN = { st: ['published'], run: [] };
+  const flat = (x) => [...x.st].sort().join() + '/' + [...x.run].sort().join();
+  const fit = (s, cols) => (s && (s.by === 'name' || see(cols, s.by)) ? { by: s.by, dir: s.dir } : null);
+  const reach = (x) => { must = new Set(x.run.filter((k) => SHOW[k])); const l = x.st.filter((v) => stat.all.includes(v)); aim?.(blocked && l.length > 1 ? [] : l); };
+  // «Фильтр» помнит отмеченное (st.pick). Кнопки статусов рядом показывают просто статус и набор не стирают: открыли «Фильтр» снова, и он вернулся.
+  const plain = (x) => !x.run.length && x.st.length < 2 && (!stat.away || x.st[0] !== stat.away);
+  const picking = (x) => (plain(x) ? null : { st: x.st, run: x.run, on: true });
+  const revive = () => { const p = kit?.st.pick; if (!p || plain(p) || !showing || !plain(showing)) return; reach(p); kit.set({ pick: { ...p, on: true } }); };
+  function columns(root) {
+    const { st, set } = kit, list = Object.keys(COLS).filter((id) => !MONEY.includes(id) || ctx.sum), on = Object.fromEntries(list.map((id) => [id, shown(id)]));
+    const packs = [...Object.keys(PACKS).filter((k) => k !== 'money' || ctx.sum).map((k) => ({ id: k, name: PACKS[k][0], cols: st.packs[k] || PACKS[k][1], old: !!st.packs[k] })), ...st.mine.map((x) => ({ ...x, mine: true }))];
+    const pack = packs.find((x) => x.id === st.pack) || packs[0];
+    const dirty = list.some((id) => see(pack.cols, id) !== on[id]) || !!pack.mine && (JSON.stringify(fit(st.sort, st.cols)) !== JSON.stringify(fit(pack.sort, pack.cols)) || !!showing && flat(showing) !== flat(pack.show));
+    const wear = (x, more) => {
+      naming = null; doomed = '';
+      const back = !x.mine && pack.mine ? st.prior || { sort: st.sort, show: PLAIN } : null;
+      set({ pack: x.id, cols: { ...x.cols }, sort: fit(x.mine ? x.sort : back ? back.sort : st.sort, x.cols), ...(x.mine ? (pack.mine ? {} : { prior: { sort: st.sort, show: showing || PLAIN, pick: st.pick } }) : { prior: null }), ...(x.mine ? { pick: picking(x.show) } : back ? { pick: back.pick || null } : {}), ...more });
+      if (x.mine || back) reach(x.mine ? x.show : back.show);
+    };
+    const snap = () => Object.fromEntries(Object.keys(COLS).map((id) => [id, on[id] ?? see(pack.cols, id)]));
+    const whole = () => ({ cols: snap(), sort: fit(st.sort, st.cols), show: showing || pack.show || PLAIN });
+    const save = () => set(pack.mine ? { mine: st.mine.map((x) => (x.id === pack.id ? { ...x, ...whole() } : x)) } : { packs: { ...st.packs, [pack.id]: snap() } });
+    const create = () => {
+      const name = (naming || '').trim().slice(0, 24), x = { id: 'my' + Date.now(), name, ...whole() };
+      if (!name) { document.querySelector('#ymp-cols input')?.focus(); return; }
+      // фильтр уже включён ради новой заготовки, поэтому «до неё» считаем обычный список
+      wear({ ...x, mine: true }, { mine: [...st.mine, x], ...(pack.mine ? {} : { prior: { sort: st.sort, show: PLAIN } }) });
+    };
+    const ask = (v) => { naming = v; doomed = ''; kit.again(); (v === null ? document.querySelector('#ymp-cols [data-k=pnew]') : document.querySelector('#ymp-cols input'))?.focus(); };
+    const back = () => {
+      if (dirty) return wear(pack);
+      if (!pack.mine) { const { [pack.id]: gone, ...rest } = st.packs; return wear({ id: pack.id, cols: PACKS[pack.id][1] }, { packs: rest }); }
+      if (doomed !== pack.id) { doomed = pack.id; return kit.again(); }
+      wear(packs[0], { mine: st.mine.filter((x) => x.id !== pack.id) });
+    };
+    const sure = doomed === pack.id && !dirty;
+    pop('ymp-cols', 'Столбцы', [JSON.stringify(on), packs.map((x) => x.id + x.name), pack.id, dirty, pack.old, naming !== null, sure].join('|'), 'right', (n) => {
+      if (!n.ympTap) { n.ympTap = true; n.addEventListener('toggle', (e) => { if (e.newState === 'closed' && (naming !== null || doomed)) { naming = null; doomed = ''; kit.again(); } }); }
+      const field = naming === null ? null : h('input', { type: 'text', class: 'ymp-packname', 'data-k': 'pname', placeholder: 'Название заготовки', maxlength: 24, 'aria-label': 'Название заготовки', autocomplete: 'off' });
+      if (field) {
+        field.value = naming;
+        field.addEventListener('input', () => { naming = field.value; });
+        field.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') create(); else if (e.key === 'Escape') { e.preventDefault(); ask(null); } });
+      }
+      return [
+        h('div', { class: 'ymp-packs', role: 'group', 'aria-label': 'Заготовки' }, packs.map((x) => btn({ 'aria-pressed': String(x.id === pack.id), 'data-k': 'pk' + x.id, onclick: () => { if (x.id !== pack.id) wear(x); } }, x.name)),
+          btn({ class: 'ymp-packnew', 'data-k': 'pnew', 'aria-pressed': String(naming !== null), title: 'Новая заготовка: запомнит столбцы, фильтр и сортировку', 'aria-label': 'Новая заготовка', onclick: () => ask(naming === null ? '' : null) }, NAV.icon('M8 3.5v9M3.5 8h9'))),
+        h('div', { class: 'ymp-colset' }, GROUPS.map(([title, ids]) => [title, ids.filter((id) => id in on)]).filter((x) => x[1].length).map(([title, ids]) => h('div', { role: 'group', 'aria-label': title }, h('span', { class: 'ymp-setname' }, title),
+          ids.map((id) => btn({ class: 'ymp-opt', role: 'checkbox', 'aria-checked': String(on[id]), 'data-k': 'c' + id, title: WHAT[id] || null, onclick: () => { doomed = ''; set({ cols: { ...st.cols, [id]: !on[id] }, ...(on[id] && st.sort?.by === id ? { sort: null } : {}) }); } }, h('span', { class: 'ymp-tick' }, NAV.icon(TICK)), COLS[id]))))),
+        h('div', { class: 'ymp-packrow' }, field ? [field, btn({ class: 'ymp-packsave', 'data-k': 'pmake', onclick: create }, 'Создать')] : [
+          btn({ class: sure ? 'ymp-packgone' : null, 'data-k': 'pback', disabled: !dirty && !pack.old && !pack.mine, title: dirty ? `Вернуть «${pack.name}», как было сохранено` : pack.mine ? `Удалить заготовку «${pack.name}»` : pack.old ? `Вернуть исходный набор «${pack.name}»` : null, onclick: back }, dirty ? 'Отменить' : sure ? 'Точно удалить?' : pack.mine ? 'Удалить' : 'Сбросить'),
+          btn({ class: 'ymp-packsave', 'data-k': 'psave', disabled: !dirty, title: dirty ? `Запомнить ${pack.mine ? 'столбцы, фильтр и сортировку' : 'эти столбцы'} в «${pack.name}»` : null, onclick: save }, 'Сохранить')])];
+    });
+    views(root, packs, pack, dirty, wear, save);
+  }
+  // Переключатель рядом с «Фильтром»: появляется, когда есть хотя бы одна своя заготовка
+  function views(root, packs, pack, dirty, wear, save) {
+    const by = root.querySelector('.ymp-only'), mine = packs.filter((x) => x.mine);
+    if (!by || !mine.length) { root.querySelector('.ymp-view')?.remove(); document.getElementById('ymp-view')?.remove(); return; }
+    const tell = (x) => [...x.show.st.map((v) => called.get(v) || v), ...x.show.run.map((k) => SHOW[k] || k)].join(', ') || 'Все игры';
+    const say = (x) => (x.mine ? tell(x) + (x.sort ? `. Порядок: ${(x.sort.by === 'name' ? 'Игра' : COLS[x.sort.by]).toLowerCase()} ${x.sort.dir > 0 ? '↑' : '↓'}` : '') : null);
+    kit.place(by.parentElement, '.ymp-view', pack.id + pack.name, () => btn({ class: 'ymp ymp-view', 'data-k': 'view', popovertarget: 'ymp-view', title: 'Вид таблицы', 'aria-label': 'Вид таблицы: ' + pack.name }, NAV.icon('M2.5 3.5h11v9h-11zM2.5 6.5h11M6.5 6.5v6'), h('span', {}, pack.name), NAV.icon('M4.5 6.5 8 10l3.5-3.5')), (n) => by.after(n));
+    const one = (x) => btn({ class: 'ymp-opt', 'aria-pressed': String(x.id === pack.id), 'data-k': 'v' + x.id, title: say(x), onclick: () => { document.getElementById('ymp-view').hidePopover(); if (x.id !== pack.id) wear(x); } }, h('span', {}, x.name));
+    pop('ymp-view', 'Вид таблицы', [packs.map((x) => [x.id, x.name, say(x)]), pack.id, dirty && pack.mine].join('|'), 'left', () => [h('span', { class: 'ymp-setname' }, 'Мои: игры и столбцы'), ...mine.map(one), h('span', { class: 'ymp-setname' }, 'Готовые: только столбцы'), ...packs.filter((x) => !x.mine).map(one),
+      dirty && pack.mine ? h('div', { class: 'ymp-packrow' }, btn({ 'data-k': 'vback', title: `Вернуть «${pack.name}», как было сохранено`, onclick: () => wear(pack) }, 'Отменить'), btn({ class: 'ymp-packsave', 'data-k': 'vsave', title: `Запомнить столбцы, фильтр и сортировку в «${pack.name}»`, onclick: save }, 'Сохранить')) : null].filter(Boolean));
+  }
+  // «Что изменилось»: кнопки нет, пока ничего не случилось. Открыли список: прочитано, при следующем заходе кнопка уйдёт.
+  const BELL = 'M4 11.5V7a4 4 0 0 1 8 0v4.5M2.5 11.5h11M6.7 13.8h2.6';
+  function changes(root) {
+    const find = root.querySelector('.games-search'), row = find?.parentElement, log = news.log.filter((x) => rows.has(x.id)), fresh = log.filter((x) => x.at > news.read).length;
+    if (!row || !log.length || (!fresh && !news.open)) { root.querySelector('.ymp-news')?.remove(); if (!news.open) document.getElementById('ymp-news')?.remove(); return; }
+    kit.place(row, '.ymp-news', String(fresh), () => btn({ class: 'ymp ymp-news', 'data-k': 'news', popovertarget: 'ymp-news', title: 'Что изменилось с прошлого раза', 'aria-label': 'Что изменилось' + (fresh ? ': ' + fresh : '') }, NAV.icon(BELL), fresh ? String(fresh) : null), (n) => find.after(n));
+    pop('ymp-news', 'Что изменилось', JSON.stringify(log.map((x) => [x.at, x.id, x.text])), 'left', () => [h('span', { class: 'ymp-setname' }, 'Что изменилось'), ...log.map((x) => h('a', { class: 'ymp-change', href: `/console/games/${x.id}#${x.hash}`, onclick: (e) => { document.getElementById('ymp-news').hidePopover(); jump(e, x.id, x.hash); } },
+      h('b', {}, rows.get(x.id).title), h('span', { class: 'ymp-mut' }, day(new Intl.DateTimeFormat('sv-SE').format(x.at))), h('span', { class: x.tone ? 'ymp-d' : 'ymp-mut', 'data-tone': x.tone || null }, x.text)))]);
+    const n = document.getElementById('ymp-news');
+    if (!n.ympTap) { n.ympTap = true; n.addEventListener('toggle', (e) => { if (e.newState === 'open') { news.read = Date.now(); news.open = true; save(); } else if (n.isConnected) kit.again(); }); }
   }
   // Кнопка в начале строки, левее статусов. В меню, как в фильтрах магазинов: ничего не отмечено — видно всё, отмечено — видно только отмеченное.
   // Общая строка статусов остаётся простым переключателем, редкий «Сняты с публикации» живёт только в меню.
@@ -367,25 +662,38 @@
     stat = { all: one.map((x) => x.v), away: gone?.v ?? null };
     gone?.box.setAttribute('data-ymp-off', '');
     bar.toggleAttribute('data-ymp-mix', !!mix);
-    if (!bar.ympTap) { bar.ympTap = true; bar.addEventListener('click', (e) => { if (e.isTrusted && mix) { mix = null; kit.again(); } }); }
-    if (!away && !mix) usual = cur;
-    const on = mix || (cur ? [cur] : []), set = (list) => {
+    if (!bar.ympTap) { bar.ympTap = true; bar.addEventListener('click', (e) => { if (!e.isTrusted || !showing || plain(showing)) return; const pick = { ...showing, on: false }; mix = null; must.clear(); kit.set({ pick }); }); }
+    if (!away && !mix && !must.size) usual = cur;
+    const on = mix || (cur ? [cur] : []), remember = () => kit.set({ pick: showing && picking(showing) }), set = (list) => {
       const v = !list.length ? '' : list.length === 1 ? list[0] : null;
       mix = v === null ? list : null;
       const to = segs.find((x) => x.v === (v ?? ''));
       if (to && !to.el.checked) to.el.click();
       kit.again();
     };
+    called = new Map(one.map((x) => [x.v, x.name])); showing = segs.length ? { st: [...on], run: [...must] } : null; aim = set;
+    // список открыли заново, а консоль фильтр не помнит: включаем тот, что в своей заготовке, или последний отмеченный
+    if (segs.length && aimed !== bar) { aimed = bar; const back = kit.st.mine.find((x) => x.id === kit.st.pack)?.show || (kit.st.pick?.on ? kit.st.pick : null); if (back && flat(showing) !== flat(back)) queueMicrotask(() => { if (bar.isConnected && kit.st.on) reach(back); }); }
     const keys = blocked ? [] : Object.keys(SHOW), count = Object.fromEntries(keys.map((k) => [k, all.filter((id) => items(id, k).length).length])), ready = all.every(known), fail = !ready && Date.now() < own.halt;
     const active = !!(mix || away || must.size), names = [...(mix || away ? one.filter((x) => on.includes(x.v)).map((x) => x.name) : []), ...keys.filter((k) => must.has(k)).map((k) => SHOW[k])];
-    kit.place(row, '.ymp-only', names.join(), () => btn({ class: 'ymp ymp-only', 'data-k': 'only', popovertarget: 'ymp-only', 'aria-label': 'Фильтр', title: active ? 'Показаны: ' + names.join(', ') : 'Какие игры показывать', 'aria-pressed': String(active) }, NAV.icon(FUNNEL), 'Фильтр'), (n) => bar.before(n));
+    const past = !active && kit.st.pick && !plain(kit.st.pick) ? [...kit.st.pick.st.map((v) => called.get(v)), ...kit.st.pick.run.map((k) => SHOW[k])].filter(Boolean).join(', ') : '';
+    kit.place(row, '.ymp-only', names.join() + '|' + past, () => btn({ class: 'ymp ymp-only', 'data-k': 'only', popovertarget: 'ymp-only', 'aria-label': 'Фильтр', title: active ? 'Показаны: ' + names.join(', ') : past ? 'Вернуть: ' + past : 'Какие игры показывать', 'aria-pressed': String(active) }, NAV.icon(FUNNEL), 'Фильтр'), (n) => bar.before(n));
     const line = (k, name, yes, off, n, toggle) => btn({ class: 'ymp-opt', role: 'checkbox', 'aria-checked': String(yes), 'data-k': 'o' + k, disabled: off, onclick: toggle }, h('span', { class: 'ymp-tick' }, NAV.icon(TICK)), name, n === null ? null : h('span', { class: 'ymp-mut' }, n));
     pop('ymp-only', 'Какие игры показывать', [JSON.stringify(count), [...must], on, one.map((x) => x.name), ready, fail, active, blocked].join('|'), 'left', () => [
-      ...(one.length ? [h('span', { class: 'ymp-setname' }, 'Статус'), ...one.map((x) => line('s' + x.v, x.name, on.includes(x.v), false, null, () => set(blocked ? [x.v] : stat.all.filter((v) => (v === x.v ? !on.includes(v) : on.includes(v))))))] : []),
-      ...(keys.length ? [h('span', { class: 'ymp-setname' }, 'Где сейчас идёт'), ...keys.map((k) => line(k, SHOW[k], must.has(k), !count[k] && !must.has(k), count[k] || ready ? count[k] : fail ? '—' : '…', () => { must.delete(k) || must.add(k); kit.again(); }))] : []),
+      ...(one.length ? [h('span', { class: 'ymp-setname' }, 'Статус'), ...one.map((x) => line('s' + x.v, x.name, on.includes(x.v), false, null, () => { set(blocked ? [x.v] : stat.all.filter((v) => (v === x.v ? !on.includes(v) : on.includes(v)))); remember(); }))] : []),
+      ...(keys.length ? [h('span', { class: 'ymp-setname' }, 'Где сейчас идёт'), ...keys.map((k) => line(k, SHOW[k], must.has(k), !count[k] && !must.has(k), count[k] || ready ? count[k] : fail ? '—' : '…', () => { must.delete(k) || must.add(k); kit.again(); remember(); }))] : []),
       ...(fail ? [btn({ class: 'ymp-opt', 'data-k': 'oagain', onclick: () => { own.halt = 0; kit.again(); } }, 'Загрузилось не всё, повторить')] : []),
-      btn({ class: 'ymp-opt ymp-clear', 'data-k': 'oclear', disabled: !active, onclick: () => { must.clear(); set(mix || away ? (usual ? [usual] : []) : cur ? [cur] : []); } }, 'Сбросить')]);
+      btn({ class: 'ymp-opt ymp-clear', 'data-k': 'oclear', disabled: !active, onclick: () => { must.clear(); set(usual ? [usual] : []); kit.set({ pick: null }); } }, 'Сбросить')]);
+    const menu = document.getElementById('ymp-only');
+    if (!menu.ympTap) { menu.ympTap = true; menu.addEventListener('toggle', (e) => { if (e.newState === 'open') revive(); }); }
   }
 
-  Object.defineProperty(window, '__ympTable', { value: { sync, seen, wire }, configurable: true });
+  // ---------- тесты для отметок на графиках ----------
+  async function tests(id) {
+    const ask = (k) => get(KINDS[k].api, { game: id, ...KINDS[k].ask }).then((j) => list(j.experiments)).catch(() => []), [media, build] = await Promise.all([ask('media'), ask('build')]);
+    return [...media.filter((e) => e.started).map((e) => ({ start: iso(e.started), end: iso(e.stopped), label: 'A/B-тест креативов' })),
+      ...build.filter((e) => e.created && !DRAFT.test(e.status)).map((e) => ({ start: iso(e.created), end: '', label: `Создан A/B-тест сборки${e.title ? ` «${e.title}»` : ''}` }))].filter((e) => e.start);
+  }
+
+  Object.defineProperty(window, '__ympTable', { value: { sync, seen, wire, tests, reviews, plus, newRev, wants: (id) => shown(id) }, configurable: true });
 })();

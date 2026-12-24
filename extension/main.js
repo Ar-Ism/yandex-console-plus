@@ -12,12 +12,14 @@
   const TREE = [...Object.entries(VIEWS), ['purchases', 'Покупки']];   // подпункты «Метрик» в левом меню
   const SALES = ['purchases', 'purchase-report', 'transactions'];   // родные вкладки, где одни суммы
   const OWN_TABS = ['game', 'performance', 'adv'];   // родные вкладки, вместо содержимого которых показываем своё
-  let st = { on: true, theme: null, hide: false, months: false, span: 1, sort: null, cols: {}, period: 30, view: 'overview', metric: 'players', prev: true, smooth: null, tree: true };
+  let st = { on: true, theme: null, hide: false, months: false, span: 1, sort: null, cols: {}, pack: 'base', packs: {}, mine: [], prior: null, pick: null, period: 30, view: 'overview', metric: 'players', prev: true, smooth: null, marks: true, tree: true };
   try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* пусто */ }
   if (st.dark) st.theme = 'dark';   // так тема хранилась до версии 4.2
   if (st.rank) st.sort = { by: 'inc', dir: -1 };   // до версии 4.13 сортировать можно было только по доходу
   delete st.dark; delete st.open; delete st.rank;
-  if (!st.cols || typeof st.cols !== 'object') st.cols = {};
+  st.mine = Array.isArray(st.mine) ? st.mine.filter((x) => x?.id && x.name && x.cols).map((x) => (x.show?.st && x.show.run ? x : { ...x, sort: st.sort || null, show: { st: ['published'], run: [] } })) : [];
+  if (!Array.isArray(st.pick?.st) || !Array.isArray(st.pick.run)) st.pick = null;
+  for (const k of ['cols', 'packs']) if (!st[k] || typeof st[k] !== 'object') st[k] = {};
   if (!PERIODS.some((p) => p[0] === st.period)) st.period = 30;
   if (!VIEWS[st.view]) st.view = 'overview';
   let custom = null, group = null; // живут до перезагрузки страницы
@@ -110,7 +112,29 @@
     for (const k of ['lang', 'context', 'organization']) if (sess.q.get(k)) r.url.searchParams.set(k, sess.q.get(k));
     load(r);
   }
+  // Отметки под графиками: обновления и акции консоль присылает вместе с метриками, тесты берём из их разделов.
+  // Просим один раз на игру и после всех графиков, чтобы ничего не задерживать.
+  const events = new Map();          // игра -> { at, list }
+  const plain = (list) => (Array.isArray(list) ? list : []).filter((x) => x.start && x.label).map((x) => ({ start: String(x.start).slice(0, 10), end: String(x.end || '').slice(0, 10), label: [x.label, x.description].filter(Boolean).join(': ') }));
+  function addEvents(game, list) {
+    const had = events.get(game) || { at: 0, list: [] }, keys = new Set(had.list.map((x) => x.start + x.label)), more = list.filter((x) => !keys.has(x.start + x.label) && keys.add(x.start + x.label));
+    events.set(game, { ...had, list: [...had.list, ...more].sort((a, b) => (a.start < b.start ? -1 : 1)) });
+    if (more.length && st.marks && game === gameId()) redraw();
+  }
+  async function askEvents(r, min) {
+    const had = events.get(r.game);
+    if (had && Date.now() - had.at < 18e5) return;
+    events.set(r.game, { list: had?.list || [], at: Date.now() });
+    const u = new URL(r.url);
+    for (const [k, v] of Object.entries({ tab: 'performance', dateFrom: min, dateTo: r.max })) u.searchParams.set(k, v);
+    const [own, tests] = await Promise.all([
+      nativeFetch.call(window, u.href, { headers: r.headers, credentials: 'same-origin' }).then((x) => (x.ok ? x.json() : null)).then((j) => plain(j?.events)).catch(() => []),
+      TABLE?.tests(r.game).catch(() => []) || []]);
+    addEvents(r.game, [...own, ...tests]);
+  }
+  const redraw = () => { const M = req && cache.get(keyOf(req))?.M; if (M) document.querySelectorAll('.ymp-dash .ymp-plot, dialog.ymp-zoom .ymp-plot').forEach((p) => drawChart(p, M)); };
   function onDetails(r, j) {
+    addEvents(r.game, plain(j.events));
     r.min = j.dateRange?.min || r.from; r.max = j.dateRange?.max || r.to;
     for (const [k, x] of seen) if (sameAs(r)(x)) seen.set(k, r);
     const e = cache.get(keyOf(r));
@@ -230,6 +254,7 @@
     if (e.state === 'error') return;
 
     const { min } = await known;
+    askEvents(e.r, min);
     let lost = JOBS.some(([, ids]) => !ids.some((id) => e.all.has(id)));
     await read;
     if (e.disk) {                     // старые дни уже есть, просить их незачем
@@ -364,7 +389,7 @@
   const spanName = (per) => (typeof per === 'object' ? 'за период' : per === 365 ? 'за год' : `за ${per} дней`);
 
   // ---------- обзор ----------
-  const KPIS = [['players', 'Игроки в день', 'people'], ['new', 'Новые в день', 'fresh'], ['income', 'Доход', 'coin'], ['time', 'Среднее время', 'clock'], ['retention_d1', 'Вернулись назавтра', 'back'], ['rating', 'Рейтинг, СНГ', 'star']];
+  const KPIS = [['players', 'Игроки в день', 'people'], ['new', 'Новые в день', 'fresh'], ['income', 'Доход', 'coin'], ['time', 'Среднее время', 'clock'], ['retention_d1', 'Retention D1', 'back'], ['rating', 'Рейтинг, СНГ', 'star']];
 
   const moneyNow = () => cache.get(keyOf(req))?.money;
   const isCash = (id) => /^income/.test(id);
@@ -398,7 +423,7 @@
   // группа: название, раздел, место в нём, значок, цвет, главное число, строки [метрика, подпись, значок, место в разделе, линия]
   const PULSE = [
     ['Монетизация', 'adv', 'money', 'coin', 3, ['income', 'Доход'], [['income_1000', 'Доход с 1000 игроков', 'people'], ['interstitial', 'Полноэкранная реклама на игрока', 'screen', 'ads'], ['rewarded', 'Реклама за награду на игрока', 'gift', 'ads']]],
-    ['Новые и возврат', 'game', 'back', 'people', 1, ['new', 'Новые игроки в день', 'aud'], [['retention_d1', 'Вернулись на следующий день', 'back'], ['retention_d7', 'Вернулись на 7-й день', 'calendar'], ['conv_10min', 'Играют дольше 10 минут', 'clock', 'play']]],
+    ['Новые и возврат', 'game', 'back', 'people', 1, ['new', 'Новые игроки в день', 'aud'], [['retention_d1', 'Retention D1', 'back'], ['retention_d7', 'Retention D7', 'calendar'], ['conv_10min', 'Играют дольше 10 минут', 'clock', 'play']]],
     ['Каталог', 'game', 'catalog', 'grid', 4, ['shows_cover', 'Показы обложки в день'], [['ctr_cover', 'CTR обложки', 'image'], ['clicks_cover', 'Клики по обложке в день', 'cursor'], ['ctr_icon', 'CTR иконки', 'app']]],
     ['Технические', 'performance', 'load', 'bolt', 2, ['load75', 'Загрузка у 75% игроков'], [['load95', 'Загрузка у 95% игроков', 'sand'], ['tti_all', 'Можно играть, 50% игроков', 'play', null, '50% игроков'], ['tti_all', 'Можно играть, 75% игроков', 'play', null, '75% игроков']]]
   ];
@@ -612,6 +637,16 @@
     if (faint) shown.forEach((l) => draw(l.raw, l.cls + ' ymp-faint'));
     [...shown].reverse().forEach((l) => draw(l.v, l.cls));
 
+    // точка под графиком: в этот день что-то началось; черта от неё: сколько длилось
+    const near = (events.get(gameId())?.list || []).filter((x) => x.start <= w.to && (x.end > x.start ? x.end : x.start) >= w.from), spot = (d) => bs.findIndex((b) => d <= b[b.length - 1]);
+    if (st.marks && near.length) {
+      const base = T + ih, at = new Set();
+      for (const v of near) if (v.end > v.start) { const a = v.start < w.from ? 0 : spot(v.start), z = v.end > w.to ? n - 1 : spot(v.end); if (z > a) svg.append(s('path', { class: 'ymp-dur', d: `M${x(a)} ${base}H${x(z)}` })); }
+      for (const v of near) if (v.start >= w.from) at.add(spot(v.start));
+      for (const i of at) svg.append(s('circle', { class: 'ymp-mark', cx: x(i), cy: base, r: 4 }));
+    }
+    const going = (b) => near.filter((x) => (x.end > x.start ? x.start <= b[b.length - 1] && x.end >= b[0] : b[0] <= x.start && x.start <= b[b.length - 1]));
+
     const cross = s('path', { class: 'ymp-cross', d: '' }), tip = h('div', { class: 'ymp-tip', hidden: true });
     svg.append(cross);
     let cur = -1;
@@ -627,11 +662,15 @@
         ...shown.map((l) => row(l.cls, l.raw[cur], l.label)),
         ...(faint && shown[0] ? [row(shown[0].cls, shown[0].v[cur], 'среднее за 7 дней')] : []),
         ...(prev ? [row('ymp-pv', val(one.map, b.map(shift), one.w), C.range(shift(b[0]), shift(b[b.length - 1])))] : []),
-        ...leads.filter((l) => l.show || big).map((l) => row(l.cls, l.v[cur], l.label)));
+        ...leads.filter((l) => l.show || big).map((l) => row(l.cls, l.v[cur], l.label)), ...happened(b));
       tip.hidden = false;
       const right = x(cur) > W / 2;
       tip.style.left = right ? 'auto' : x(cur) + 12 + 'px';
       tip.style.right = right ? W - x(cur) + 12 + 'px' : 'auto';
+    };
+    const happened = (b) => {
+      const all = st.marks ? going(b) : [], line = (t) => h('div', { class: 'ymp-tr ymp-ev' }, h('i'), h('span', {}, t.length > 64 ? t.slice(0, 62) + '…' : t));
+      return all.length ? [...all.slice(0, 4).map((x) => line(x.label)), ...(all.length > 4 ? [h('div', { class: 'ymp-mut' }, `и ещё ${all.length - 4}`)] : [])] : [];
     };
     const hide = () => { me.off(); others().forEach((p) => p.off()); };
     svg.addEventListener('pointermove', (e) => { const r = svg.getBoundingClientRect(); show(n === 1 ? 0 : Math.round((((e.clientX - r.left) * W) / r.width - L) / (iw / (n - 1)))); });
@@ -652,6 +691,7 @@
     chipBox.replaceChildren(
       ...(lines.length > 1 ? lines.map((l) => chip(l.label, l.show, l.cls, () => flip(m.id, l.label, l.show))) : []),
       ...(hasPrev && !multi ? [chip('Прошлый период', prev, 'ymp-pv', () => set({ prev: !st.prev }))] : []),
+      ...(near.length ? [chip('События', st.marks, null, () => set({ marks: !st.marks }))] : []),
       ...(canSmooth ? [chip('Среднее за 7 дней', smooth, null, () => set({ smooth: !smooth }))] : []),
       ...leads.map((l) => chip(l.label, l.show, l.cls, () => flip(m.id, l.label, l.show))));
   }
@@ -695,8 +735,28 @@
     st.tree = away || !st.tree; save(); side();
     if (away) go('overview');
   }
+  const news = () => { const n = st.on && gameId() ? TABLE?.reviews(gameId()) : 0; return n ? { reviews: { text: TABLE.plus(n), title: TABLE.newRev(n) } } : null; };
   // меню обновляем отдельно: раскрытие списка не трогает саму страницу
-  const side = () => NAV?.sync(st.on, schedule, { open: st.tree, now: OWN_TABS.includes(activeTab()) ? st.view : 'purchases', items: TREE, toggle: fold, go: (id) => (id === 'purchases' ? goTab(id) : go(id)) });
+  const side = () => NAV?.sync(st.on, schedule, { open: st.tree, now: OWN_TABS.includes(activeTab()) ? st.view : 'purchases', items: TREE, news: news(), toggle: fold, go: (id) => (id === 'purchases' ? goTab(id) : go(id)) });
+  // Плашка родных переключателей: одна на всех, переезжает к выбранному. Появляясь заново, сразу встаёт на место.
+  const pills = new WeakMap();
+  function pill(g) {
+    const on = g.querySelector('input:checked')?.closest('.g-segmented-radio-group__option'), w = on && !g.closest('[data-ymp-mix]') ? on.offsetWidth : 0;
+    let p = pills.get(g);
+    if (!p) { pills.set(g, p = { at: 0, x: null, w: null, on: null }); new ResizeObserver(() => { p.at = performance.now(); if (g.isConnected) pill(g); }).observe(g); }
+    const show = w > 0, x = show ? on.offsetLeft + 2 : p.x, wide = show ? w - 4 : p.w;
+    if (p.on === show && p.x === x && p.w === wide) return;
+    if (show && !p.on) p.at = performance.now();
+    const jump = show && performance.now() - p.at < 60;
+    Object.assign(p, { x, w: wide, on: show });
+    g.toggleAttribute('data-ymp-jump', jump);
+    if (show) { g.style.setProperty('--ymp-x', x + 'px'); g.style.setProperty('--ymp-w', wide + 'px'); }
+    if (jump) { getComputedStyle(g, '::before').transform; g.removeAttribute('data-ymp-jump'); }
+    g.dataset.ympPill = show ? '1' : '0';
+  }
+  const slide = () => { if (st.on) document.querySelectorAll('main .g-segmented-radio-group').forEach(pill); };
+  document.addEventListener('change', (e) => { const g = st.on && e.target.closest?.('main .g-segmented-radio-group'); if (g) pill(g); }, true);
+
   function sync() {
     theme();
     shell();
@@ -704,6 +764,7 @@
 side();
     syncPanel();
     HOME?.sync(kit);
+    slide();
     NAV?.shares(st.on && !!gameId());
     if (st.on) NAV?.ratings();
     NAV?.links(st.on, gameId());

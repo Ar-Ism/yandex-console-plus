@@ -76,6 +76,9 @@
     if (it.group) { attr(b, 'aria-expanded', String(it.open)); return; }
     if (!n.icon.firstChild) { const pic = nativeBtn(it.id)?.querySelector('[data-gn-aside-part="icon"] svg'); if (pic) n.icon.append(pic.cloneNode(true)); }
     if (!it.badge) { n.badge?.remove(); n.badge = null; } else if (!n.badge) b.append(n.badge = el('span', 'ymp-nbadge', it.badge)); else if (n.badge.textContent !== it.badge) n.badge.textContent = it.badge;
+    const fresh = now?.news?.[it.id];           // новые отзывы: число справа, само уходит после открытия раздела
+    if (!fresh) { n.fresh?.remove(); n.fresh = null; } else { if (!n.fresh) b.append(n.fresh = el('span', 'ymp-new')); if (n.fresh.textContent !== fresh.text) n.fresh.textContent = fresh.text; }
+    b.title = fresh ? fresh.title : it.label;
     b.disabled = !!it.disabled;
     attr(b, 'aria-current', it.current && !open ? 'page' : null);
     if (!n.sub) return;

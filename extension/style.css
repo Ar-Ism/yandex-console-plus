@@ -173,11 +173,19 @@ button.ymp:focus-visible, .ymp button:focus-visible, .ymp svg:focus-visible { ou
 /* строка с фильтрами: чтобы доход помещался в неё и на небольшом экране */
 @media (min-width: 1161px) and (max-width: 1300px) { .ymp-mini { display: none; } }
 .games-page > :has(> .ymp-only) > .games-search { flex: 1 1 160px; width: auto; min-width: 0; max-width: 280px; }
-@media (max-width: 1160px) { .games-page > :has(> .ymp-money) > .games-filters { flex: 1 1 calc(100% - 120px); } }
+@media (max-width: 1160px) { .games-page > :has(> .ymp-money) > .games-filters { flex: 1 1 calc(100% - 120px); } .games-page > :has(> .ymp-money):has(> .ymp-view) > .games-filters { flex-basis: calc(100% - 320px); } }
 @media (max-width: 960px) { .ymp-year { grid-template-columns: auto minmax(0, 1fr); } .ymp-year :is(.ymp-msum, .ymp-months) { grid-column: 1 / -1; } }
+/* высота шапки и строк одна при любом наборе столбцов: таблица не прыгает, когда их включают и выключают */
+.ymp-shell .games-table thead tr { height: 64px; }
+.ymp-shell .games-table tbody tr:has(.game-open) { height: 66px; }
+.ymp-shell .games-table th { padding-block: 0; line-height: 16px; }
+.ymp-shell .games-table tbody td { padding-block: 4px; }
+.ymp-shell .games-table .game-title :is(a, a *) { line-height: 19px !important; }
+td.ymp-gcell { line-height: 20px; }
 td.ymp-gcell { font-size: 15px; font-weight: inherit; font-variant-numeric: tabular-nums; }
-td.ymp-gcell:is(.ymp-c-upd, .ymp-c-add) { font-size: 14px; white-space: nowrap; }
-.ymp .ymp-inc-v { font-weight: 500; }
+td.ymp-gcell:is(.ymp-c-upd, .ymp-c-add), .ymp-c-week .ymp-d { font-size: 14px; white-space: nowrap; }
+.ymp .ymp-inc-v { font-weight: 500; white-space: nowrap; }
+.ymp-shell .games-table[data-ymp-dense] :is(td, th):not(:first-child, :last-child) { padding-inline: 8px; }
 
 /* ---------- список игр: заголовки сортируют, справа выбор столбцов, рядом с поиском фильтр ---------- */
 /* нажимается весь заголовок, стрелка видна у включённого и под курсором; место под неё есть всегда */
@@ -209,6 +217,82 @@ a.ymp-run:hover { background: color-mix(in srgb, var(--t) 30%, transparent); }
 .ymp .ymp-opt[aria-checked=true] .ymp-tick { background: var(--pe-accent); }
 .ymp-tick svg { width: 14px; height: 14px; stroke-width: 1.8; opacity: 0; transition: opacity .15s; }
 .ymp-opt[aria-checked=true] .ymp-tick svg { opacity: 1; }
+
+/* пока грузится другой список, на экране прежние строки, а не заглушки */
+.games-page > [data-ymp-held] { position: fixed !important; inset: 0 auto auto 0; width: var(--ymp-hold); visibility: hidden; pointer-events: none; }
+.games-page > .ymp-ghost { animation: ymp-ghost .25s .2s ease-out forwards; }
+@keyframes ymp-ghost { to { opacity: .55; } }
+
+/* вид таблицы: переключатель своих заготовок */
+button.ymp-view.ymp { flex: none; display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px 0 9px; border-radius: 6px; background: var(--pe-ctl); color: var(--pe-text); font-size: 15px; }
+button.ymp-view.ymp:hover { background: var(--pe-fill-hover); color: var(--g-color-text-primary); }
+.ymp-view > span { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ymp-view svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+#ymp-view { max-height: calc(100vh - var(--ymp-top, 0px)); overflow-y: auto; scrollbar-width: thin; box-sizing: border-box; }
+.ymp .ymp-opt[aria-pressed=true] { background: var(--pe-tint); color: var(--pe-accent-text); }
+#ymp-view .ymp-packrow { margin-top: 8px; }
+
+/* пока окно открыто, его кнопка подсвечена */
+html:has(#ymp-cols:popover-open) button[popovertarget=ymp-cols],
+html:has(#ymp-only:popover-open) button[popovertarget=ymp-only],
+html:has(#ymp-view:popover-open) button[popovertarget=ymp-view],
+html:has(#ymp-news:popover-open) button[popovertarget=ymp-news],
+html:has(#ymp-pop:popover-open) button[popovertarget=ymp-pop] { background: var(--pe-tint); color: var(--pe-accent-text); }
+
+/* столбцы: заготовки сверху, под ними разделы с галочками */
+/* на низком экране прокручивается только середина: заготовки и кнопки всегда на виду */
+#ymp-cols:popover-open { display: flex; flex-direction: column; }
+#ymp-cols > * { flex: none; }
+#ymp-cols > .ymp-colset { flex: 0 1 auto; min-height: 96px; overflow-y: auto; scrollbar-width: thin; }
+#ymp-cols { --ymp-w: 456px; max-height: calc(100vh - var(--ymp-top, 0px)); width: 456px; max-width: calc(100vw - 16px); padding: 12px; box-sizing: border-box; }
+.ymp-packs { display: flex; flex-wrap: wrap; gap: 4px; }
+.ymp .ymp-packs button { height: 28px; padding: 0 12px; border-radius: 6px; background: var(--pe-ctl); color: var(--pe-text); font-size: 14px; white-space: nowrap; transition: background-color .15s; }
+.ymp .ymp-packs button:hover { background: var(--pe-fill-hover); }
+.ymp .ymp-packs button[aria-pressed=true] { background: var(--pe-tint); color: var(--pe-accent-text); }
+.ymp .ymp-packs .ymp-packnew { display: grid; place-items: center; width: 28px; padding: 0; }
+.ymp-packnew svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+.ymp-colset { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; margin: 8px 0 12px; }
+.ymp input.ymp-packname { height: 32px; min-width: 0; padding: 0 10px; border: 0; border-radius: 6px; box-sizing: border-box; background: var(--pe-ctl); color: var(--g-color-text-primary); font: inherit; font-size: 14px; outline: 0; }
+.ymp input.ymp-packname:focus { box-shadow: 0 0 0 1px var(--pe-accent); }
+.ymp input.ymp-packname::placeholder { color: var(--g-color-text-secondary); }
+.ymp .ymp-packrow button.ymp-packgone { color: var(--ybad); }
+.ymp-packrow { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ymp .ymp-packrow button { height: 32px; border-radius: 6px; background: var(--pe-ctl); color: var(--g-color-text-primary); font-size: 14px; text-align: center; transition: background-color .15s, color .15s; }
+.ymp .ymp-packrow button:hover { background: var(--pe-fill-hover); }
+.ymp .ymp-packrow button:disabled { background: var(--pe-ctl); color: var(--g-color-text-secondary); opacity: .55; cursor: default; }
+.ymp .ymp-packrow .ymp-packsave:not(:disabled) { background: var(--pe-accent); color: #fff; }
+.ymp .ymp-packrow .ymp-packsave:not(:disabled):hover { background: color-mix(in srgb, var(--pe-accent) 88%, #000); }
+
+/* новые отзывы: число в списке игр и в меню игры */
+.ymp .ymp-new { display: inline-block; min-width: 20px; padding: 0 7px; border-radius: 10px; background: var(--pe-tint); color: var(--pe-accent-text); font-size: 12px; line-height: 20px; font-weight: 500; font-variant-numeric: tabular-nums; text-align: center; box-sizing: border-box; text-decoration: none; }
+.ymp a.ymp-revs { position: relative; justify-self: start; align-self: flex-start; display: flex; align-items: center; flex-wrap: wrap; gap: 2px 6px; color: inherit; font-size: 15px; text-decoration: none; }
+.ymp a.ymp-revs::after { content: ""; position: absolute; inset: -8px; border-radius: 8px; }
+.ymp a.ymp-revs:hover { color: var(--pe-accent-text); }
+.ymp-nitem > .ymp-new { flex: none; margin-left: auto; }
+.ymp-nbadge + .ymp-new { margin-left: 0; }
+
+/* статус игры значком, цвет плашки родной */
+.ymp-shell .games-table .gt-table__cell_id_status .g-flex:has(> .g-flex > [data-ymp-st]) { flex-flow: row wrap !important; }
+.ymp-shell .game-status-label[data-ymp-st], .ymp-shell .game-status-label[data-ymp-st] * { font-size: 0 !important; }
+.ymp-shell .game-status-label[data-ymp-st] { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 8px; box-sizing: border-box; }
+.ymp-shell .game-status-label[data-ymp-st] > * { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+.ymp-shell .game-status-label[data-ymp-st]::before { content: ""; width: 16px; height: 16px; background: currentColor; -webkit-mask: var(--i) center / 16px no-repeat; mask: var(--i) center / 16px no-repeat; }
+.game-status-label[data-ymp-st=live]::before { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5 6.5 11.5 12.5 5' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+.game-status-label[data-ymp-st=draft]::before { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M10.5 3.2l2.3 2.3L6 12.3l-3 .7.7-3ZM9 4.7 11.3 7' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+.game-status-label[data-ymp-st=wait]::before { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM8 5v3.2l2 1.3' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+.game-status-label[data-ymp-st=away]::before { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M1.5 8S3.8 3.5 8 3.5 14.5 8 14.5 8 12.2 12.5 8 12.5 1.5 8 1.5 8ZM8 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM2.5 13.5l11-11' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+.game-status-label[data-ymp-st=no]::before { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 4l8 8M12 4l-8 8' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+
+/* что изменилось: кнопка после поиска, есть только когда есть новости */
+button.ymp-news.ymp { flex: none; display: flex; align-items: center; justify-content: center; gap: 6px; height: 28px; min-width: 28px; padding: 0 8px; border-radius: 6px; background: var(--pe-ctl); color: var(--pe-text); font-size: 14px; font-variant-numeric: tabular-nums; }
+button.ymp-news.ymp:hover { background: var(--pe-fill-hover); color: var(--g-color-text-primary); }
+.ymp-news svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+#ymp-news { width: 340px; max-height: min(420px, calc(100vh - 160px)); overflow-y: auto; box-sizing: border-box; }
+.ymp a.ymp-change { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; padding: 7px 10px; border-radius: 6px; color: inherit; font-size: 14px; line-height: 20px; text-decoration: none; }
+.ymp a.ymp-change:hover { background: var(--pe-ctl); }
+.ymp-change b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.ymp-change :last-child { grid-column: 1 / -1; font-size: 13px; text-align: left; }
+.ymp-change .ymp-mut { font-size: 13px; }
 
 /* ---------- места для того, что ещё загружается ---------- */
 .ymp-bone { display: inline-block; vertical-align: middle; width: 60%; height: 14px; border-radius: 6px; background: var(--pe-fill); animation: ymp-bone 1.2s ease-in-out infinite alternate; }
@@ -362,6 +446,10 @@ dialog.ymp-zoom::backdrop { background: #00000073; }
 .ymp-pv { --c: var(--ygray); stroke-dasharray: 2 5; }
 .ymp-l1 { --c: var(--ygray); stroke-width: 1.5; }
 .ymp-l2 { --c: var(--ygray); stroke-width: 1.5; stroke-dasharray: 7 4; }
+.ymp-mark { fill: var(--g-color-text-secondary); stroke: var(--pe-card); stroke-width: 2; }
+.ymp-dur { fill: none; stroke: var(--g-color-text-secondary); stroke-width: 2; opacity: .45; }
+.ymp-ev { color: var(--g-color-text-secondary); }
+.ymp-ev i { flex: none; width: 6px; height: 6px; margin: 0 6px; border-radius: 50%; background: currentColor; }
 .ymp-tip { position: absolute; top: 10px; z-index: 5; padding: 8px 12px; border-radius: 8px; background: var(--g-color-base-float); box-shadow: 0 0 0 1px var(--g-color-line-generic), 0 6px 20px #0000002e; pointer-events: none; white-space: nowrap; }
 .ymp-tip[hidden] { display: none; }
 .ymp-tr { display: flex; align-items: center; gap: 8px; }
