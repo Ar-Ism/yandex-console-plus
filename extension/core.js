@@ -274,7 +274,7 @@
     return out;
   }
 
-  const api = { hide: false, build, windowOf, avg, stat, lineStat, leaders, buckets, ticks, story, turningPoint, dayList, addDays, isNum, num, fmt, pct, times, days, shortDate, fullDate, monthName, range };
+  const api = { plural, hide: false, build, windowOf, avg, stat, lineStat, leaders, buckets, ticks, story, turningPoint, dayList, addDays, isNum, num, fmt, pct, times, days, shortDate, fullDate, monthName, range };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else Object.defineProperty(window, '__ympCore', { value: api, configurable: true });
 })();

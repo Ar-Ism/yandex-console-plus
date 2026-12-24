@@ -78,6 +78,7 @@
   let sess = null;
   let own = blank();                // что знаем об играх этой организации
   const rows = new Map();           // игра -> её строка из ответа консоли
+  const totals = new Map();         // поиск и статус -> сколько там игр
   const lists = new Map();          // поиск и статус -> все игры в порядке Яндекса
   const pages = new Map();          // какие игры на странице -> каким запросом они получены
   // фильтр, живёт до перезагрузки: отмеченные тесты и акции (пусто: неважно) и отмеченные статусы, когда их несколько
@@ -87,7 +88,7 @@
   const keep = () => { try { localStorage.setItem(STORE, JSON.stringify({ ...disk(), [own.org]: own.by })); } catch { /* нет места */ } };
   function seen({ q, headers }) {
     const org = q.get('organization');
-    if (own.org !== org) { own = blank(org); own.by = disk()[org] || {}; news = recall(org); rows.clear(); lists.clear(); pages.clear(); must = new Set(); mix = cats = aimed = null; }
+    if (own.org !== org) { own = blank(org); own.by = disk()[org] || {}; news = recall(org); rows.clear(); lists.clear(); totals.clear(); asks.clear(); told = {}; counted = 0; pages.clear(); must = new Set(); mix = cats = aimed = null; }
     sess = { q, headers };
   }
   async function get(path, extra, more) {
@@ -218,19 +219,103 @@
       if (q.get('organization') !== own.org) return res;
       j.rows.forEach(meet);
       const at = { q, key, no: j.pageNumber, size: j.pageSize, total: j.totalItems, paged: j.totalItems > plain.length };
+      totals.set(key, at.total);
+      const f = q.get('filter') === 'default' ? j.defaultFilter || '' : q.get('filter') || '';
+      totals.set([q.get('q') || '', f].join('|'), at.total);
+      // список стал другой длины: запомненные числа остальных статусов тоже могли устареть
+      if (!q.get('q') && told[f] !== undefined && told[f] !== at.total) { told.at = counted = 0; if (cats && !mix) cats.at = 0; }
       if (!at.paged) lists.set(key, { at: Date.now(), ids: plain });
+      if (mix && kit?.st.on && !stuck) await sorted();        // сначала узнаём, что показывать: лишние игры не мелькают
       if (!at.paged || stuck || !arranged()) { pages.set(plain.join(), at); return res; }
-      if (mix) await sorted();
       const all = arrange(await roster(q, j.totalItems)), part = all.slice(at.no * at.size, (at.no + 1) * at.size), headers = new Headers(res.headers);
       headers.delete('content-length'); headers.delete('content-encoding');
       pages.set(part.join(), { ...at, made: true });
       return new Response(JSON.stringify({ ...j, rows: part.map((id) => rows.get(id)), totalItems: all.length }), { status: res.status, headers });
     } catch { return res; }
   }
+  // Список остаётся таким, каким его оставили: статус, поиск, страница, отмеченное в «Фильтре» и прокрутка.
+  // Консоль держит это только в памяти и каждый раз начинает заново (её первый запрос помечен filter=default), поэтому
+  // запоминаем сами и передаём ей сразу, пока первый ответ ещё в пути: лишнего списка на экране не видно.
+  const VIEW = 'ymp-list-1', INIT = { f: 'default', q: '', no: 0, size: 10 };
+  let seat = null, pos = { ...INIT }, scrolled = 0, aimY = null, kept = false, checking = false, wrote = '';
+  const views0 = () => { try { return JSON.parse(localStorage.getItem(VIEW)) || {}; } catch { return {}; } };
+  function hookOf() {      // состояние самой страницы «Игры»: { pageNumber, pageSize, filter, q }
+    const main = document.querySelector('main'), key = main && Object.keys(main).find((k) => k.startsWith('__reactFiber$')), todo = key ? [main[key].child] : [];
+    for (let n = 0; todo.length && n < 5000; n++) {
+      const f = todo.pop(), s = f?.memoizedState?.queue?.lastRenderedState;
+      if (!f) continue;
+      if (s && typeof s === 'object' && 'pageNumber' in s && 'pageSize' in s && 'filter' in s) return f.memoizedState.queue;
+      todo.push(f.sibling, f.child);
+    }
+    return null;
+  }
+  function turnTo(v, any) {
+    const s = hookOf();
+    if (!s) return false;
+    if (any || s.lastRenderedState.filter === 'default') s.dispatch({ pageNumber: v.no, pageSize: v.size, q: v.q || undefined, filter: v.f || undefined });
+    return true;
+  }
+  function enter() {
+    const v = kit?.st.on && !stuck && views0()[own.org];
+    kept = !!v; pos = { ...INIT };
+    if (!v) return false;
+    pos = { f: v.f, q: v.q, no: v.no, size: v.size };
+    stat = v.stat; mix = v.mix; must = new Set(v.must.filter((k) => SHOW[k])); usual = v.usual; scrolled = v.y; aimY = v.y || null; told = v.told || {};
+    if (v.f === 'default') return true;
+    checking = true;
+    let n = 0;
+    const go = () => { if (turnTo(pos)) return; if (n++ < 40) setTimeout(go, 50); else { pos = { ...INIT }; mix = null; must.clear(); again(); } };
+    queueMicrotask(go);
+    return true;
+  }
+  // Страница открылась: оформляем первые строки до того, как их нарисует браузер
+  function greet() {
+    const eye = new MutationObserver(() => { if (document.querySelector('main .games-page tbody .game-open')) { eye.disconnect(); if (kit.st.on) kit.again(); } });
+    eye.observe(document, { childList: true, subtree: true });
+    setTimeout(() => eye.disconnect(), 15e3);
+  }
+  // уже открытый раньше список консоль берёт из своей памяти без запроса, поэтому спрашиваем саму страницу
+  function where() {
+    if (seat?.bar !== aimed || !seat.hook) seat = { bar: aimed, hook: hookOf() };
+    const s = seat.hook?.lastRenderedState;
+    if (s && s.filter !== 'default') pos = { f: s.filter || '', q: s.q || '', no: s.pageNumber, size: s.pageSize };
+  }
+  function remember() {
+    if (!aimed || blocked || !kit.st.on) return;
+    where();
+    const text = JSON.stringify({ ...pos, mix, must: [...must], stat, usual, y: Math.round(aimY ?? scrolled), told });
+    if (text === wrote) return;
+    wrote = text;
+    try { localStorage.setItem(VIEW, JSON.stringify({ ...views0(), [own.org]: JSON.parse(text) })); } catch { /* нет места */ }
+  }
+  const onList = () => !!(kit?.st.on && aimed?.isConnected && /\/console\/(games\/?)?$/.test(location.pathname) && document.querySelector('main .games-page tbody .game-open'));
+  let calmed = 0;
+  const track = () => { if (aimY === null && onList() && !busy(boxOf())) { scrolled = scrollY; remember(); } };
+  addEventListener('scroll', () => { clearTimeout(calmed); calmed = setTimeout(track, 150); }, { passive: true });
+  addEventListener('click', track, true);
+  addEventListener('pagehide', track);
+  for (const e of ['wheel', 'touchstart', 'keydown', 'pointerdown']) addEventListener(e, () => { aimY = null; }, { capture: true, passive: true });
+  // Прокрутку возвращаем, когда нужные строки уже на экране; консоль, открывая страницу, может ещё раз уйти наверх
+  function land(at) {
+    if (aimY === null || !at || at.landed || at.no !== pos.no || at.key !== [pos.q, pos.f].join('|')) return;
+    at.landed = true;
+    const to = aimY, go = () => { if (aimY === to && onList() && Math.abs(scrollY - to) > 1) scrollTo({ top: to, behavior: 'instant' }); };
+    go();
+    for (const ms of [60, 200, 450]) setTimeout(go, ms);
+    setTimeout(() => { if (aimY === to) { aimY = null; track(); } }, 700);
+  }
   function wire(url, p, k) {
     kit ||= k;
     const name = url.pathname.split('/console/api/')[1] || '';
-    if (name === 'games') return page(p, url.searchParams);
+    if (name === 'games') {
+      const q = url.searchParams, f = q.get('filter') || '';
+      if (f === 'default') { greet(); if (enter() && pos.f !== 'default') return p; } else {
+        pos = { f, q: q.get('q') || '', no: +q.get('pageNumber') || 0, size: +q.get('pageSize') || 10 };
+        // запомненное консоль больше не принимает: забываем его и открываем обычный список
+        if (checking) { checking = false; p.then((x) => { if (![400, 404, 422].includes(x.status)) return; try { localStorage.removeItem(VIEW); } catch { /* не вышло */ } pos = { ...INIT }; mix = null; must.clear(); turnTo(pos, true); }, () => {}); }
+      }
+      return page(p, q);
+    }
     if (name === 'game-reviews' && atReviews()) read(url.searchParams.get('game'));
     if (/^(ab-media|ab-build|game-promos|games\/\d+\/published)$/.test(name)) p.then((x) => (x.ok ? x.clone().json() : null)).then((j) => { if (j) learn(name, url.searchParams, j); }).catch(() => {});
     return p;
@@ -250,7 +335,7 @@
   }
 
   // ---------- столбцы, порядок и фильтр ----------
-  const COLS = { inc: 'Доход', week: 'Рост за неделю', all: 'Игроки в день', fresh: 'Новые в день', time: 'Время в игре', d1: 'Retention D1', per: 'Доход с 1000 игроков', ruCisRating: 'Рейтинг в РФ и СНГ', worldRating: 'Рейтинг в мире', upd: 'Обновлена', add: 'Добавлена', run: 'Тесты и акции', rev: 'Отзывы', status: 'Статус' };
+  const COLS = { inc: 'Доход', week: 'Рост за неделю', all: 'Игроки в день', fresh: 'Новые в день', time: 'Время в игре', d1: 'Retention D1', per: 'Доход с 1000 игроков', ruCisRating: 'Рейтинг', worldRating: 'Рейтинг в мире', upd: 'Обновлена', add: 'Добавлена', run: 'Тесты и акции', rev: 'Отзывы', status: 'Статус' };
   const MET = ['all', 'fresh', 'time', 'd1', 'per'], UNIT = { time: 'мин', d1: '%', per: '₽' };
   const WIDE = { ...Object.fromEntries(MET.map((k) => [k, 'minmax(84px, .9fr)'])), inc: 'minmax(92px, 1fr)', week: 'minmax(80px, .9fr)', rev: 'minmax(84px, .8fr)', ruCisRating: 'minmax(74px, .95fr)', worldRating: 'minmax(74px, .95fr)', upd: 'minmax(100px, 1fr)', add: 'minmax(100px, 1fr)', run: 'minmax(88px, 1fr)', status: 'minmax(86px, .9fr)' };
   const HINT = { name: ['От А до Я', 'От Я до А'], week: ['Сначала выросли', 'Сначала упали'], upd: ['Сначала новые', 'Сначала старые'], add: ['Сначала новые', 'Сначала старые'], run: ['Сначала с тестами', 'Сначала без тестов'], rev: ['Сначала с новыми', 'Сначала без новых'], status: ['По алфавиту', 'В обратном порядке'] };
@@ -260,17 +345,40 @@
   const known = (id) => rows.get(id)?.canOpen === false || RUN.every((k) => own.by[id]?.[k]);
   const SHOW = { media: 'A/B-тест креативов', build: 'A/B-тест сборки', promo: 'Акция' };
   // Консоль отдаёт список только по одному статусу. Когда отмечено несколько, берём «Все игры» и сверяем их со списками каждого статуса.
+  // «Нужны исправления» консоль показывает только среди всех игр, своего списка у статуса нет: узнаём его по самим играм.
+  const FIX = 'ymp-fix', needs = (id) => (rows.get(id)?.statuses || []).some((x) => x.tone === 'danger' || /исправл|отклон|отказ|reject|declin/i.test(x.label));
+  const asks = new Map();       // поиск -> когда для него перечитан полный список, без отбора по статусу
+  function everyone(q = '') {
+    if (Date.now() - asks.get(q) < 6e5) return;
+    asks.set(q, Date.now());
+    const o = own, ids = new Set();
+    (async () => {
+      for (let n = 0, total = 1; n * 50 < total; n++) { const j = await get('games', { pageNumber: n, pageSize: 50, q }); if (o !== own) return; total = j.totalItems; for (const r of list(j.rows)) { meet(r); ids.add(String(r.id)); } }
+      lists.set(q + '|', { at: Date.now(), ids: [...ids] }); again();
+    })().catch(() => {});
+  }
+  // Сколько игр у каждого статуса и сколько видно при нынешнем выборе. Пока не загрузилось, числа нет.
+  let told = {}, counted = 0;      // числа с прошлого раза: видны сразу, пока грузятся свежие
+  function tally(cur) {
+    const crowd = lists.get(pos.q + '|')?.ids, by = cats?.by, has = (v, id) => (v === FIX ? needs(id) : by.get(v)?.has(id));
+    const of = {};
+    for (const v of ['', ...stat.all]) { const n = totals.get(pos.q + '|' + v) ?? (!v ? crowd?.length : crowd && (v === FIX || by) ? crowd.filter((id) => has(v, id)).length : undefined) ?? (pos.q ? undefined : told[v]); if (n !== undefined) of[v] = n; }
+    if (!pos.q) told = { ...told, ...of };
+    if (!crowd) return { of, now: null, all: null };
+    const now = mix ? (by ? crowd.filter(fits) : null) : !cur || by ? crowd.filter((id) => (!cur || has(cur, id)) && fits(id)) : null;
+    return { of, now: now && now.length, all: crowd.length };
+  }
   function sorted() {
     if (cats && Date.now() - cats.at < 6e5) return cats.ready;
     const c = cats = { at: Date.now(), by: null };
     const whole = async (filter) => { const ids = new Set(); for (let n = 0, total = 1; n * 50 < total; n++) { const j = await get('games', { pageNumber: n, pageSize: 50, filter }); total = j.totalItems; for (const r of list(j.rows)) ids.add(String(r.id)); } return ids; };
-    return c.ready = Promise.all(stat.all.map(async (v) => [v, await whole(v)])).then((x) => { c.by = new Map(x); }, () => { if (cats === c) { cats = null; mix = null; } }).then(again);
+    return c.ready = Promise.all(stat.all.filter((v) => v !== FIX).map(async (v) => [v, await whole(v)])).then((x) => { c.by = new Map(x); told.at = Date.now(); }, () => { if (cats === c) { cats = null; mix = null; } }).then(again);
   }
   // Снятая с публикации игра подчиняется только своей галочке, даже если у неё есть черновик
   function inMix(id) {
     if (!mix || !cats?.by || mix.length === stat.all.length) return true;
     if (cats.by.get(stat.away)?.has(id)) return mix.includes(stat.away);
-    const at = stat.all.filter((v) => v !== stat.away && cats.by.get(v)?.has(id));
+    const at = stat.all.filter((v) => v !== stat.away && (v === FIX ? needs(id) : cats.by.get(v)?.has(id)));
     return at.length ? at.some((v) => mix.includes(v)) : stat.all.every((v) => mix.includes(v) !== (v === stat.away));
   }
   // [сейчас, неделей раньше]; undefined: ещё не загрузилось
@@ -281,7 +389,7 @@
     const sum = ctx.weekSum?.(id), n = m.all?.[0];
     return n && sum !== null && sum !== undefined ? [(sum / (n * 7)) * 1000] : null;
   }
-  const WHAT = { all: 'Игроков в день', fresh: 'Новых игроков в день', time: 'Среднее время в игре за день', d1: 'Доля новых игроков, вернувшихся на следующий день', per: 'Доход на 1000 игроков в день' };
+  const WHAT = { all: 'Игроков в день', fresh: 'Новых игроков в день', time: 'Среднее время в игре за день', d1: 'Доля новых игроков, вернувшихся на следующий день', per: 'Доход на 1000 игроков в день', ruCisRating: RATE[0][1] };
   function metric(id, k) {
     const v = measure(id, k), hide = k === 'per' && kit.st.hide;
     if (!v || v[0] === null) return h('span', { class: 'ymp-mut', title: v === undefined ? 'Загружается' : 'Консоль не отдала данные' }, v === undefined ? '…' : '—');
@@ -332,10 +440,16 @@
   function sorter(id, name) {
     const s = order(), on = s?.by === id, turn = up(id), step = !on ? 0 : s.dir === turn ? 1 : 2, hint = [...(HINT[id] || ['Сначала больше', 'Сначала меньше']), 'Порядок Яндекса'][step];
     const next = [{ by: id, dir: turn }, { by: id, dir: -turn }, null][step];
-    const b = btn({ class: 'ymp ymp-sort', 'data-k': 's' + id, 'aria-label': `${name}: ${hint.toLowerCase()}`, title: hint, onclick: () => kit.set({ sort: next }) }, NAV.icon(ARROW));
+    const b = btn({ class: 'ymp ymp-sort', 'data-k': 's' + id, 'aria-label': `${name}: ${hint.toLowerCase()}`, title: (id === 'ruCisRating' ? WHAT[id] + '. ' : '') + hint, onclick: () => kit.set({ sort: next }) }, NAV.icon(ARROW));
     b.dataset.sig = [step, on && s.dir].join('|');
     if (on) b.dataset.dir = s.dir > 0 ? 'up' : 'down';
     return b;
+  }
+  // Длинный родной заголовок занимал две строки. Полное название осталось в подсказке; в вид Яндекса возвращаем его собственное.
+  function shorten(tr, on) {
+    const th = tr && native(tr, 'ruCisRating'), t = th && document.createTreeWalker(th, NodeFilter.SHOW_TEXT).nextNode();
+    if (!t) return;
+    if (on && /РФ/.test(t.data)) { th.ympName = t.data; t.data = COLS.ruCisRating; } else if (!on && th.ympName) { t.data = th.ympName; delete th.ympName; }
   }
   function head(tr, cols) {
     const one = (th, id, name) => {
@@ -395,10 +509,24 @@
     }
   }
   // Статусы значками, чтобы игра занимала одну строку. Сами плашки родные: текст остаётся в них и виден по наведению, незнакомый статус показываем словами.
-  const STATE = [['away', /снят|unpublish|withdrawn/i], ['no', /отклон|отказ|reject|declin/i], ['wait', /провер|модерац|review|moderat|check/i], ['draft', /чернов|draft/i], ['live', /опублик|publish/i]];
+  const STATE = [['away', /снят|unpublish|withdrawn/i], ['fix', /исправл/i], ['no', /отклон|отказ|reject|declin/i], ['wait', /провер|модерац|review|moderat|check/i], ['draft', /чернов|draft/i], ['live', /опублик|publish/i]];
+  // Места хватает: статус словами. Ширину берём по самой длинной подписи среди всех игр, чтобы вид не менялся от страницы к странице.
+  const LONG = (r) => (r.statuses || []).reduce((a, x) => a + x.label.length * 8 + 24, 0);
+  // Заголовки тоже: если всем столбцам хватает места на одну строку, даём каждому столько, сколько нужно его названию.
+  const title1 = (k) => Math.max(parseInt(WIDE[k].slice(7), 10), Math.round(COLS[k].length * 7.2) + 44);
+  let wordy = 0, single = false;
+  function measureWords(table, cols) {
+    const w = table?.clientWidth;
+    if (!w) return;
+    const need = (told.w = Math.max(86, told.w || 0, ...[...rows.values()].map(LONG))) + 26, rest = cols.filter((k) => k !== 'status').reduce((a, k) => a + parseInt(WIDE[k].slice(7), 10) * 1.08, 240 + 52);
+    wordy = cols.includes('status') && cols.length <= 10 && need < 420 && rest + need <= w ? need : 0;
+    single = cols.reduce((a, k) => a + (k === 'status' && wordy ? wordy : title1(k)), 240 + 52) <= w;
+    if (!table.ympWide) { table.ympWide = new ResizeObserver(() => { if (table.isConnected && kit?.st.on && Math.abs(table.clientWidth - table.ympWas) > 1) kit.again(); }); table.ympWide.observe(table); }
+    table.ympWas = w;
+  }
   function badge(tr) {
     for (const n of tr.querySelectorAll('.game-status-label')) {
-      const text = n.textContent.trim(), k = STATE.find((x) => x[1].test(text))?.[0];
+      const text = n.textContent.trim(), k = !wordy && STATE.find((x) => x[1].test(text))?.[0];
       if (!k) { if (n.dataset.ympSt) { delete n.dataset.ympSt; n.removeAttribute('title'); } } else { if (n.dataset.ympSt !== k) n.dataset.ympSt = k; if (n.title !== text) n.title = text; }
     }
   }
@@ -487,7 +615,7 @@
     if (!root || !c.on || !sess) {
       drop();
       root?.querySelectorAll('.ymp-gcell, .ymp-sort, .ymp-cfg, .ymp-only, .ymp-view, .ymp-news').forEach((n) => n.remove());
-      root?.querySelector('.games-table')?.removeAttribute('data-ymp-dense');
+      root?.querySelector('.games-table')?.removeAttribute('data-ymp-dense'); shorten(table?.querySelector('thead > tr'), false);
       root?.querySelectorAll('[data-ymp-st]').forEach((n) => { delete n.dataset.ympSt; n.removeAttribute('title'); });
       root?.querySelectorAll('.games-filters [data-ymp-off]').forEach((n) => n.removeAttribute('data-ymp-off'));
       root?.querySelector('.games-filters')?.removeAttribute('data-ymp-mix');
@@ -507,17 +635,27 @@
     const chosen = [...must].join() + '/' + (mix ? mix.join() + !!cats?.by : '');
     any = must.size > 0 || all.some((id) => kinds(id).length);
     const cols = Object.keys(COLS).filter(shown);
-    const tr = table?.querySelector('thead > tr'), lay = () => {
+    measureWords(table, cols);
+    const look = cols.join() + (wordy ? '+' : '') + (single ? '1' : ''), tr = table?.querySelector('thead > tr'), lay = () => {
       for (const id of Object.keys(COLS)) html.classList.toggle('ymp-no-' + id, !shown(id));
       // включено много столбцов: отступы меньше, а название игры не сжимаем
       const dense = cols.length > 10;
       table?.toggleAttribute('data-ymp-dense', dense);
-      html.style.setProperty('--ymp-gt', [dense ? 'minmax(196px, 3fr)' : 'minmax(136px, 3fr)', ...cols.map((id) => (dense ? WIDE[id].replace(/\d+/, (n) => n - 8) : WIDE[id])), '52px'].join(' '));
+      html.style.setProperty('--ymp-gt', [dense ? 'minmax(196px, 3fr)' : 'minmax(136px, 3fr)', ...cols.map((id) => (id === 'status' && wordy ? `minmax(${wordy}px, .9fr)` : single ? WIDE[id].replace(/\d+/, title1(id)) : dense ? WIDE[id].replace(/\d+/, (n) => n - 8) : WIDE[id])), '52px'].join(' '));
+      shorten(tr, true);
       if (tr) { fill(tr, cols, 'th'); if (real.length) head(tr, cols); }
       trs.forEach((r) => { fill(r, cols, 'td'); badge(r); });
     };
-    if (tr && lined && real.length && lined !== cols.join() && !calm()) part(tr, trs, lay); else lay();
-    lined = real.length ? cols.join() : lined;
+    const cap = tr?.getBoundingClientRect().height;
+    if (tr && lined && real.length && lined !== look && !calm()) part(tr, trs, lay); else lay();
+    // заголовкам стало нужно больше или меньше строк: шапка плавно меняет высоту
+    if (tr && lined && real.length && !calm()) {
+      const old = tr.getAnimations().find((a) => a.id === 'ymp-h'), end = () => tr.getBoundingClientRect().height;
+      if (old && lined !== look) old.cancel();
+      const next = !old || lined !== look ? end() : cap;
+      if (Math.abs(next - cap) > 1) tr.animate([{ height: cap + 'px', minHeight: 0 }, { height: next + 'px', minHeight: 0 }], { ...MOVE, id: 'ymp-h' });
+    }
+    lined = real.length ? look : lined;
 
     // порядок и фильтр на этой странице
     const want = arranged() ? arrange(real) : real, sig = [real.join(), order() ? want.join() : '', chosen].join('|');
@@ -530,7 +668,7 @@
     if (sig === last || last.split('|')[0] !== real.join()) settle(); else glide(trs, settle);
     last = sig;
 
-    filter(root, all); columns(root); changes(root);
+    filter(root, all); columns(root); changes(root); remember(); if (real.length) land(at);
     if (at?.paged && !lists.get(at.key)) { if (!at.sent) { at.sent = true; roster(at.q, at.total).then(again, () => {}); } }
     if (real.length) pull([...new Set([...real, ...all])]);
     // список разбит на страницы: проверяем, те ли игры показаны, и если нет, просим страницу перечитать его
@@ -576,9 +714,9 @@
   const PLAIN = { st: ['published'], run: [] };
   const flat = (x) => [...x.st].sort().join() + '/' + [...x.run].sort().join();
   const fit = (s, cols) => (s && (s.by === 'name' || see(cols, s.by)) ? { by: s.by, dir: s.dir } : null);
-  const reach = (x) => { must = new Set(x.run.filter((k) => SHOW[k])); const l = x.st.filter((v) => stat.all.includes(v)); aim?.(blocked && l.length > 1 ? [] : l); };
+  const reach = (x) => { must = new Set(x.run.filter((k) => SHOW[k])); const l = x.st.filter((v) => stat.all.includes(v) && !(blocked && v === FIX)); aim?.(blocked && l.length > 1 ? [] : l); };
   // «Фильтр» помнит отмеченное (st.pick). Кнопки статусов рядом показывают просто статус и набор не стирают: открыли «Фильтр» снова, и он вернулся.
-  const plain = (x) => !x.run.length && x.st.length < 2 && (!stat.away || x.st[0] !== stat.away);
+  const plain = (x) => !x.run.length && x.st.length < 2 && (!stat.away || x.st[0] !== stat.away) && x.st[0] !== FIX;
   const picking = (x) => (plain(x) ? null : { st: x.st, run: x.run, on: true });
   const revive = () => { const p = kit?.st.pick; if (!p || plain(p) || !showing || !plain(showing)) return; reach(p); kit.set({ pick: { ...p, on: true } }); };
   function columns(root) {
@@ -659,13 +797,15 @@
     if (!row) { document.getElementById('ymp-only')?.remove(); return; }
     const segs = [...bar.querySelectorAll('input[type=radio]')].map((el) => ({ el, v: el.value, box: el.closest('label'), name: el.closest('label')?.textContent.trim() || '' }));
     const one = segs.filter((x) => x.v), gone = one.find((x) => /снят|unpublish|withdrawn/i.test(x.name)), cur = segs.find((x) => x.el.checked)?.v ?? '', away = !!gone && cur === gone.v;
-    stat = { all: one.map((x) => x.v), away: gone?.v ?? null };
+    const broken = [...rows.keys()].filter(needs).length;
+    const lately = Date.now() - told.at < 6e5; if (one.length) { if (!lately || mix) everyone(); one.splice(gone ? one.indexOf(gone) : one.length, 0, { v: FIX, name: 'Нужны исправления' }); }
+    if (one.length) stat = { all: one.map((x) => x.v), away: gone?.v ?? null };      // пока список грузится, кнопок ещё нет: помним прежние
     gone?.box.setAttribute('data-ymp-off', '');
     bar.toggleAttribute('data-ymp-mix', !!mix);
     if (!bar.ympTap) { bar.ympTap = true; bar.addEventListener('click', (e) => { if (!e.isTrusted || !showing || plain(showing)) return; const pick = { ...showing, on: false }; mix = null; must.clear(); kit.set({ pick }); }); }
     if (!away && !mix && !must.size) usual = cur;
     const on = mix || (cur ? [cur] : []), remember = () => kit.set({ pick: showing && picking(showing) }), set = (list) => {
-      const v = !list.length ? '' : list.length === 1 ? list[0] : null;
+      const v = !list.length ? '' : list.length === 1 && list[0] !== FIX ? list[0] : null;
       mix = v === null ? list : null;
       const to = segs.find((x) => x.v === (v ?? ''));
       if (to && !to.el.checked) to.el.click();
@@ -673,19 +813,36 @@
     };
     called = new Map(one.map((x) => [x.v, x.name])); showing = segs.length ? { st: [...on], run: [...must] } : null; aim = set;
     // список открыли заново, а консоль фильтр не помнит: включаем тот, что в своей заготовке, или последний отмеченный
-    if (segs.length && aimed !== bar) { aimed = bar; const back = kit.st.mine.find((x) => x.id === kit.st.pack)?.show || (kit.st.pick?.on ? kit.st.pick : null); if (back && flat(showing) !== flat(back)) queueMicrotask(() => { if (bar.isConnected && kit.st.on) reach(back); }); }
+    if (one.length && aimed !== bar) { aimed = bar; const had = kept, was = had || (hookOf()?.lastRenderedState.filter === 'default' && enter()); if (was && !had) again(); if (!was) { const back = kit.st.mine.find((x) => x.id === kit.st.pack)?.show || (kit.st.pick?.on ? kit.st.pick : null); if (back && flat(showing) !== flat(back)) queueMicrotask(() => { if (bar.isConnected && kit.st.on) reach(back); }); } kept = false; }
     const keys = blocked ? [] : Object.keys(SHOW), count = Object.fromEntries(keys.map((k) => [k, all.filter((id) => items(id, k).length).length])), ready = all.every(known), fail = !ready && Date.now() < own.halt;
     const active = !!(mix || away || must.size), names = [...(mix || away ? one.filter((x) => on.includes(x.v)).map((x) => x.name) : []), ...keys.filter((k) => must.has(k)).map((k) => SHOW[k])];
     const past = !active && kit.st.pick && !plain(kit.st.pick) ? [...kit.st.pick.st.map((v) => called.get(v)), ...kit.st.pick.run.map((k) => SHOW[k])].filter(Boolean).join(', ') : '';
-    kit.place(row, '.ymp-only', names.join() + '|' + past, () => btn({ class: 'ymp ymp-only', 'data-k': 'only', popovertarget: 'ymp-only', 'aria-label': 'Фильтр', title: active ? 'Показаны: ' + names.join(', ') : past ? 'Вернуть: ' + past : 'Какие игры показывать', 'aria-pressed': String(active) }, NAV.icon(FUNNEL), 'Фильтр'), (n) => bar.before(n));
+    const tap = kit.place(row, '.ymp-only', '', () => btn({ class: 'ymp ymp-only', 'data-k': 'only', popovertarget: 'ymp-only', 'aria-label': 'Фильтр' }, NAV.icon(FUNNEL), 'Фильтр'), (n) => bar.before(n));
+    for (const [k, v] of [['title', active ? 'Показаны: ' + names.join(', ') : past ? 'Вернуть: ' + past : 'Какие игры показывать'], ['aria-pressed', String(active)]]) if (tap.getAttribute(k) !== v) tap.setAttribute(k, v);
     const line = (k, name, yes, off, n, toggle) => btn({ class: 'ymp-opt', role: 'checkbox', 'aria-checked': String(yes), 'data-k': 'o' + k, disabled: off, onclick: toggle }, h('span', { class: 'ymp-tick' }, NAV.icon(TICK)), name, n === null ? null : h('span', { class: 'ymp-mut' }, n));
-    pop('ymp-only', 'Какие игры показывать', [JSON.stringify(count), [...must], on, one.map((x) => x.name), ready, fail, active, blocked].join('|'), 'left', () => [
-      ...(one.length ? [h('span', { class: 'ymp-setname' }, 'Статус'), ...one.map((x) => line('s' + x.v, x.name, on.includes(x.v), false, null, () => { set(blocked ? [x.v] : stat.all.filter((v) => (v === x.v ? !on.includes(v) : on.includes(v)))); remember(); }))] : []),
+    where();
+    const open = !!document.getElementById('ymp-only')?.matches(':popover-open');
+    if (pos.q || open) everyone(pos.q);
+    // числа остальных статусов узнаём после самой таблицы, не мешая ей открыться
+    if (all.length && !lately && Date.now() - counted > 6e5) { counted = Date.now(); const o = own; setTimeout(() => { if (o === own && kit.st.on) sorted(); }, 400); }
+    const sum = tally(cur), some = (v) => sum.of[v] ?? (open ? '…' : null);
+    // число игр: на каждом статусе своё, а когда работает «Фильтр», ещё и внутри него
+    const key = [pos.q, pos.f].join('|'), whole = lists.get(key)?.ids, much = active && whole && (!mix || cats?.by) ? whole.filter(fits).length : undefined;
+    const mark = (n, k, v) => { if (n && n.dataset[k] !== v) n.dataset[k] = v; };
+    // ширину плашки задаёт число без поиска: пока ищут, кнопки стоят на месте
+    const digits = (n) => String(Math.min(3, String(n ?? 10).length));
+    for (const x of segs) { const n = sum.of[x.v]; if (n !== undefined || pos.q) mark(x.box, 'ympN', String(n ?? '')); mark(x.box, 'ympD', digits(told[x.v] ?? n)); }
+    mark(tap, 'ympD', digits(told[''] ?? sum.of['']));
+    if (much !== undefined) mark(tap, 'ympN', String(much));
+    mark(tap, 'ympDot', much === undefined ? '0' : '1');
+    pop('ymp-only', 'Какие игры показывать', [JSON.stringify([count, sum]), open, broken, [...must], on, one.map((x) => x.name), ready, fail, active, blocked].join('|'), 'left', () => [
+      h('div', { class: 'ymp-found', role: 'status' }, h('b', {}, sum.now ?? '…'), sum.all === null ? null : `из ${sum.all} ${C.plural(sum.all, 'игры', 'игр', 'игр')}`),
+      ...(one.length ? [h('span', { class: 'ymp-setname' }, 'Статус'), ...one.filter((x) => x.v !== FIX || (!blocked && (broken || sum.of[FIX] || on.includes(FIX)))).map((x) => line('s' + x.v, x.name, on.includes(x.v), false, some(x.v), () => { set(blocked ? [x.v] : stat.all.filter((v) => (v === x.v ? !on.includes(v) : on.includes(v)))); remember(); }))] : []),
       ...(keys.length ? [h('span', { class: 'ymp-setname' }, 'Где сейчас идёт'), ...keys.map((k) => line(k, SHOW[k], must.has(k), !count[k] && !must.has(k), count[k] || ready ? count[k] : fail ? '—' : '…', () => { must.delete(k) || must.add(k); kit.again(); remember(); }))] : []),
       ...(fail ? [btn({ class: 'ymp-opt', 'data-k': 'oagain', onclick: () => { own.halt = 0; kit.again(); } }, 'Загрузилось не всё, повторить')] : []),
       btn({ class: 'ymp-opt ymp-clear', 'data-k': 'oclear', disabled: !active, onclick: () => { must.clear(); set(usual ? [usual] : []); kit.set({ pick: null }); } }, 'Сбросить')]);
     const menu = document.getElementById('ymp-only');
-    if (!menu.ympTap) { menu.ympTap = true; menu.addEventListener('toggle', (e) => { if (e.newState === 'open') revive(); }); }
+    if (!menu.ympTap) { menu.ympTap = true; menu.addEventListener('toggle', (e) => { if (e.newState === 'open') { sorted(); revive(); again(); } }); }
   }
 
   // ---------- тесты для отметок на графиках ----------

@@ -174,11 +174,14 @@ button.ymp:focus-visible, .ymp button:focus-visible, .ymp svg:focus-visible { ou
 @media (min-width: 1161px) and (max-width: 1300px) { .ymp-mini { display: none; } }
 .games-page > :has(> .ymp-only) > .games-search { flex: 1 1 160px; width: auto; min-width: 0; max-width: 280px; }
 @media (max-width: 1160px) { .games-page > :has(> .ymp-money) > .games-filters { flex: 1 1 calc(100% - 120px); } .games-page > :has(> .ymp-money):has(> .ymp-view) > .games-filters { flex-basis: calc(100% - 320px); } }
+/* телефон: консоль ставит поиск над статусами столбиком, растягивать его в высоту нельзя */
+.ymp-shell .games-page > :has(> .games-search ~ .games-filters) > .games-search { flex: none; width: 100%; max-width: none; }
+.ymp-shell .games-page > :has(> .games-search ~ .games-filters) > .games-filters { flex: none; }
 @media (max-width: 960px) { .ymp-year { grid-template-columns: auto minmax(0, 1fr); } .ymp-year :is(.ymp-msum, .ymp-months) { grid-column: 1 / -1; } }
-/* высота шапки и строк одна при любом наборе столбцов: таблица не прыгает, когда их включают и выключают */
-.ymp-shell .games-table thead tr { height: 64px; }
+/* шапка низкая, выше она становится, только когда заголовкам нужны две или три строки; высота строк одна при любом наборе столбцов */
+.ymp-shell .games-table thead tr { min-height: 40px; }
 .ymp-shell .games-table tbody tr:has(.game-open) { height: 66px; }
-.ymp-shell .games-table th { padding-block: 0; line-height: 16px; }
+.ymp-shell .games-table th { padding-block: 8px; line-height: 16px; }
 .ymp-shell .games-table tbody td { padding-block: 4px; }
 .ymp-shell .games-table .game-title :is(a, a *) { line-height: 19px !important; }
 td.ymp-gcell { line-height: 20px; }
@@ -199,7 +202,8 @@ th:hover > .ymp-sort svg, .ymp-sort:focus-visible svg { opacity: .5; }
 .ymp-shell .games-table th:is(:hover, [aria-sort]):has(> .ymp-sort) { color: var(--g-color-text-primary); }
 button.ymp-only.ymp { flex: none; display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px 0 9px; border-radius: 6px; background: var(--pe-ctl); color: var(--pe-text); font-size: 15px; font-variant-numeric: tabular-nums; }
 button.ymp-only.ymp:hover { background: var(--pe-fill-hover); color: var(--g-color-text-primary); }
-button.ymp-only.ymp[aria-pressed=true] { background: var(--pe-tint); color: var(--pe-accent-text); }
+button.ymp-only.ymp[aria-pressed=true] { background: var(--pe-pick); -webkit-text-stroke: .35px currentColor; }
+button.ymp-only.ymp[aria-pressed=true]:hover { background: var(--pe-pick-hover); }
 :is(.ymp-only, .ymp-opt, .ymp-run) svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 .ymp-runs { display: flex; gap: 6px; }
 a.ymp-run { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: color-mix(in srgb, var(--t) 16%, transparent); color: var(--t); transition: background-color .15s; }
@@ -208,6 +212,8 @@ a.ymp-run:hover { background: color-mix(in srgb, var(--t) 30%, transparent); }
 .ymp .ymp-opt { display: flex; align-items: center; gap: 10px; width: 100%; height: 32px; padding: 0 10px; border-radius: 6px; font-size: 14px; white-space: nowrap; }
 .ymp .ymp-opt:hover { background: var(--pe-ctl); }
 .ymp-opt > svg { color: var(--g-color-text-secondary); }
+.ymp-found { display: flex; align-items: baseline; gap: 6px; padding: 6px 10px 4px; font-size: 14px; line-height: 20px; color: var(--g-color-text-secondary); font-variant-numeric: tabular-nums; }
+.ymp-found b { font-size: 16px; font-weight: 600; color: var(--pe-text); }
 .ymp-opt > .ymp-mut { margin-left: auto; font-variant-numeric: tabular-nums; }
 .ymp-menu .ymp-setname { margin: 8px 10px 4px; font-size: 12px; line-height: 16px; font-weight: 400; color: var(--g-color-text-secondary); }
 #ymp-only { min-width: 230px; }
@@ -234,7 +240,7 @@ button.ymp-view.ymp:hover { background: var(--pe-fill-hover); color: var(--g-col
 
 /* пока окно открыто, его кнопка подсвечена */
 html:has(#ymp-cols:popover-open) button[popovertarget=ymp-cols],
-html:has(#ymp-only:popover-open) button[popovertarget=ymp-only],
+html:has(#ymp-only:popover-open) button[popovertarget=ymp-only] { background: var(--pe-pick); color: var(--pe-text); }
 html:has(#ymp-view:popover-open) button[popovertarget=ymp-view],
 html:has(#ymp-news:popover-open) button[popovertarget=ymp-news],
 html:has(#ymp-pop:popover-open) button[popovertarget=ymp-pop] { background: var(--pe-tint); color: var(--pe-accent-text); }
@@ -248,7 +254,7 @@ html:has(#ymp-pop:popover-open) button[popovertarget=ymp-pop] { background: var(
 .ymp-packs { display: flex; flex-wrap: wrap; gap: 4px; }
 .ymp .ymp-packs button { height: 28px; padding: 0 12px; border-radius: 6px; background: var(--pe-ctl); color: var(--pe-text); font-size: 14px; white-space: nowrap; transition: background-color .15s; }
 .ymp .ymp-packs button:hover { background: var(--pe-fill-hover); }
-.ymp .ymp-packs button[aria-pressed=true] { background: var(--pe-tint); color: var(--pe-accent-text); }
+.ymp .ymp-packs button[aria-pressed=true] { background: var(--pe-pick); }
 .ymp .ymp-packs .ymp-packnew { display: grid; place-items: center; width: 28px; padding: 0; }
 .ymp-packnew svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
 .ymp-colset { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; margin: 8px 0 12px; }
@@ -282,6 +288,7 @@ html:has(#ymp-pop:popover-open) button[popovertarget=ymp-pop] { background: var(
 .game-status-label[data-ymp-st=wait]::before { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM8 5v3.2l2 1.3' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 .game-status-label[data-ymp-st=away]::before { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M1.5 8S3.8 3.5 8 3.5 14.5 8 14.5 8 12.2 12.5 8 12.5 1.5 8 1.5 8ZM8 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM2.5 13.5l11-11' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 .game-status-label[data-ymp-st=no]::before { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 4l8 8M12 4l-8 8' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+.game-status-label[data-ymp-st=fix]::before { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 3v6.5M8 12.6v.1' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 
 /* что изменилось: кнопка после поиска, есть только когда есть новости */
 button.ymp-news.ymp { flex: none; display: flex; align-items: center; justify-content: center; gap: 6px; height: 28px; min-width: 28px; padding: 0 8px; border-radius: 6px; background: var(--pe-ctl); color: var(--pe-text); font-size: 14px; font-variant-numeric: tabular-nums; }

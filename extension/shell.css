@@ -2,10 +2,10 @@
    между ними тонкая линия; блоки чуть темнее фона, без рамок.
    Включает класс ymp-shell на <html>, ymp-acct ставится на страницах вне игры; без них всё остаётся как у Яндекса. */
 
-/* base фон, card блок, ctl кнопки и поля на фоне, fill кнопки и метки на блоке, field поля ввода на блоке, tint выбранное */
+/* base фон, card блок, ctl кнопки и поля на фоне, fill кнопки и метки на блоке, field поля ввода на блоке, tint выбранное, pick нажатые «Фильтр» и столбцы */
 body.g-root {
   --pe-top: #ffffff; --pe-base: #fcfcfc; --pe-card: #f6f6f6; --pe-ctl: #efefef; --pe-fill: #ebebeb; --pe-fill-hover: #e2e2e2; --pe-field: #fcfcfc; --pe-line: #e9e9e9;
-  --pe-hover: #f4f4f4; --pe-active: #efefef; --pe-tint: #eaf1fb; --pe-text: #262626; --pe-sub: #696969; --pe-icon: #8f8f8f;
+  --pe-hover: #f4f4f4; --pe-active: #efefef; --pe-tint: #eaf1fb; --pe-pick: #dedede; --pe-pick-hover: #d4d4d4; --pe-text: #262626; --pe-sub: #696969; --pe-icon: #8f8f8f;
   --pe-accent: #2d6bc9; --pe-accent-hover: #245cb1; --pe-accent-text: #2d6bc9; --pe-star: #dfa038;
 }
 .ymp-shell body.g-root {
@@ -18,7 +18,7 @@ body.g-root {
 }
 body.g-root_theme_dark {
   --pe-top: #202020; --pe-base: #1a1a1a; --pe-card: #242424; --pe-ctl: #2a2a2a; --pe-fill: #323232; --pe-fill-hover: #3c3c3c; --pe-field: #1c1c1c; --pe-line: #303030;
-  --pe-hover: #262626; --pe-active: #363636; --pe-tint: #273449; --pe-text: #e6e6e6; --pe-sub: #a3a3a3; --pe-icon: #8f8f8f;
+  --pe-hover: #262626; --pe-active: #363636; --pe-tint: #273449; --pe-pick: #474747; --pe-pick-hover: #525252; --pe-text: #e6e6e6; --pe-sub: #a3a3a3; --pe-icon: #8f8f8f;
   --pe-accent: #3d70c6; --pe-accent-hover: #4b80d9; --pe-accent-text: #9abcf5; --pe-star: #d9a548;
 }
 .ymp-shell body.g-root_theme_dark {
@@ -92,7 +92,18 @@ body.g-root_theme_dark {
 .ymp-shell main .g-segmented-radio-group[data-ymp-pill]::before { content: ""; position: absolute; z-index: -1; top: 2px; bottom: 2px; left: 0; width: var(--ymp-w); border-radius: 6px; background-color: var(--ymp-pill); box-shadow: 0 1px 2px #0000001a; transform: translateX(var(--ymp-x)); transition: transform .22s cubic-bezier(.2, 0, 0, 1), width .22s cubic-bezier(.2, 0, 0, 1), opacity .15s; }
 .ymp-shell main .g-segmented-radio-group[data-ymp-pill="0"]::before { opacity: 0; }
 .ymp-shell main .g-segmented-radio-group[data-ymp-jump]::before { transition: opacity .15s; }
-@media (prefers-reduced-motion: reduce) { .ymp-shell main .g-segmented-radio-group[data-ymp-pill]::before { transition: none; } }
+/* сколько игр: у каждого статуса число на своей плашке, шрифтом самой кнопки. Ширина плашки (--ymp-plate) зависит только от того, сколько в числе цифр,
+   и место под неё есть, даже пока число не загрузилось: при переключении ничего не сдвигается */
+.ymp-shell main :is(.games-filters .g-segmented-radio-group__option, .ymp-only) { --ymp-plate: 24px; }
+.ymp-shell main :is(.games-filters .g-segmented-radio-group__option, .ymp-only)[data-ymp-d="1"] { --ymp-plate: 18px; }
+.ymp-shell main :is(.games-filters .g-segmented-radio-group__option, .ymp-only)[data-ymp-d="3"] { --ymp-plate: 31px; }
+.ymp-shell main .games-filters .g-segmented-radio-group__option-text { margin-inline: 9px calc(14px + var(--ymp-plate)); }
+.ymp-shell main .games-filters .g-segmented-radio-group__option::before, .ymp-shell main .ymp-only::after { display: block; content: attr(data-ymp-n); position: absolute; inset: 5px 9px auto auto; box-sizing: border-box; width: var(--ymp-plate); height: 18px; border-radius: 5px; background: color-mix(in srgb, var(--pe-text) 6%, transparent); color: var(--pe-text); font-size: 13px; line-height: 20px; font-weight: 400; text-align: center; font-variant-numeric: tabular-nums; pointer-events: none; transition: background-color .15s, opacity .15s; }
+.ymp-shell main .games-filters .g-segmented-radio-group__option:is(:not([data-ymp-n]), [data-ymp-n=""])::before, .ymp-shell main .ymp-only:not([data-ymp-dot="1"])::after { opacity: 0; }
+.ymp-shell main .games-filters:not([data-ymp-mix]) .g-segmented-radio-group__option_checked::before, .ymp-shell main .ymp-only::after { background: color-mix(in srgb, var(--pe-text) 13%, transparent); }
+.ymp-shell main button.ymp-only.ymp { position: relative; padding: 0 calc(11.5px + var(--ymp-plate) / 2); transition: padding .22s cubic-bezier(.2, 0, 0, 1), background-color .15s, color .15s; }
+.ymp-shell main button.ymp-only.ymp[data-ymp-dot="1"] { padding: 0 calc(14px + var(--ymp-plate)) 0 9px; }
+@media (prefers-reduced-motion: reduce) { .ymp-shell main .g-segmented-radio-group[data-ymp-pill]::before, .ymp-shell main button.ymp-only.ymp { transition: none; } }
 /* выбранное чуть жирнее обводкой букв, а не начертанием: ширина та же, соседи не сдвигаются */
 .ymp-shell main :is(.g-segmented-radio-group__option_checked, .g-segmented-radio-group__option_checked .g-segmented-radio-group__option-text) { color: var(--pe-text) !important; }
 .ymp-shell main .g-segmented-radio-group__option_checked { -webkit-text-stroke: .35px currentColor; }
