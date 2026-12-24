@@ -169,6 +169,21 @@ button.ymp:focus-visible, .ymp button:focus-visible, .ymp svg:focus-visible { ou
 .ymp-mval, .ymp-mname, .ymp-myear { color: var(--g-color-text-secondary); }
 .ymp-month[aria-pressed=true] :is(.ymp-mval, .ymp-mname) { color: var(--g-color-text-primary); font-weight: 600; }
 .ymp-myear { height: 14px; font-size: 11px; line-height: 14px; }
+/* доход по дням */
+.ymp-days { position: relative; justify-self: end; display: flex; width: 780px; max-width: 100%; height: 144px; border-radius: 8px; touch-action: pan-y; }
+.ymp-day { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; border-radius: 6px; }
+.ymp-day[data-now] { background: var(--pe-ctl); }
+.ymp-day .ymp-col { padding-top: 8px; } .ymp-days[data-few] .ymp-col { padding-top: 20px; }
+.ymp-day .ymp-col i { width: min(28px, 72%); border-radius: 3px 3px 0 0; }
+.ymp-day[data-on] .ymp-col i { background: color-mix(in srgb, var(--y1) 58%, var(--pe-card)); } .ymp-day[data-on][data-now] .ymp-col i { background: var(--y1); }
+.ymp-day .ymp-mname { position: relative; height: 16px; }
+.ymp-day .ymp-mname > span { position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; }
+.ymp-day:last-of-type .ymp-mname > span { left: auto; right: 0; transform: none; }
+.ymp-days .ymp-tip { font-size: 13px; line-height: 20px; } .ymp-days .ymp-tr { justify-content: space-between; } .ymp-days .ymp-tr b { min-width: 0; font-weight: 500; }
+.ymp-dates { display: flex; align-items: center; gap: 6px; padding: 0 10px 8px; }
+#ymp-days .ymp-packrow { grid-template-columns: 1fr; }
+.ymp-dates input { width: 128px; height: 28px; padding: 0 6px 0 8px; border: 0; border-radius: 6px; background: var(--pe-fill); color: inherit; font: inherit; font-size: 13px; box-sizing: border-box; }
+.g-root_theme_dark .ymp-dates input { color-scheme: dark; }
 .ymp-hide :is(.ymp-col i, .ymp-mini rect) { background: var(--pe-fill-hover) !important; fill: var(--pe-fill-hover) !important; }
 /* строка с фильтрами: чтобы доход помещался в неё и на небольшом экране */
 @media (min-width: 1161px) and (max-width: 1300px) { .ymp-mini { display: none; } }
@@ -244,6 +259,7 @@ html:has(#ymp-cols:popover-open) button[popovertarget=ymp-cols],
 html:has(#ymp-only:popover-open) button[popovertarget=ymp-only] { background: var(--pe-pick); color: var(--pe-text); }
 html:has(#ymp-view:popover-open) button[popovertarget=ymp-view],
 html:has(#ymp-news:popover-open) button[popovertarget=ymp-news],
+html:has(#ymp-inbox:popover-open) button[popovertarget=ymp-inbox],
 html:has(#ymp-pop:popover-open) button[popovertarget=ymp-pop] { background: var(--pe-tint); color: var(--pe-accent-text); }
 
 /* столбцы: заготовки сверху, под ними разделы с галочками */
@@ -293,9 +309,15 @@ html:has(#ymp-pop:popover-open) button[popovertarget=ymp-pop] { background: var(
 .game-status-label[data-ymp-st=fix]::before { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 3v6.5M8 12.6v.1' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 
 /* что изменилось: кнопка после поиска, есть только когда есть новости */
-button.ymp-news.ymp { flex: none; display: flex; align-items: center; justify-content: center; gap: 6px; height: 28px; min-width: 28px; padding: 0 8px; border-radius: 6px; background: var(--pe-ctl); color: var(--pe-text); font-size: 14px; font-variant-numeric: tabular-nums; }
-button.ymp-news.ymp:hover { background: var(--pe-fill-hover); color: var(--g-color-text-primary); }
-.ymp-news svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+button:is(.ymp-news, .ymp-inbox).ymp { flex: none; display: flex; align-items: center; justify-content: center; gap: 6px; height: 28px; min-width: 28px; padding: 0 8px; border-radius: 6px; background: var(--pe-ctl); color: var(--pe-text); font-size: 14px; font-variant-numeric: tabular-nums; }
+button:is(.ymp-news, .ymp-inbox).ymp:hover { background: var(--pe-fill-hover); color: var(--g-color-text-primary); }
+:is(.ymp-news, .ymp-inbox) svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+/* новые отзывы всех игр */
+#ymp-inbox { width: 440px; max-width: calc(100vw - 16px); max-height: min(560px, calc(100vh - var(--ymp-top, 160px))); overflow-y: auto; scrollbar-width: thin; box-sizing: border-box; padding-top: 0; }
+.ymp-inhead { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 8px 10px 6px; background: var(--g-color-base-float); }
+.ymp-menu .ymp-inhead .ymp-setname { margin: 0; }
+.ymp a.ymp-said > :last-child { font-size: 14px; white-space: pre-line; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
+.ymp-stars { margin-right: 8px; letter-spacing: 1px; color: var(--pe-star); } .ymp-stars i { font-style: normal; color: var(--pe-fill-hover); }
 #ymp-news { width: 340px; max-height: min(420px, calc(100vh - 160px)); overflow-y: auto; box-sizing: border-box; }
 .ymp a.ymp-change { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; padding: 7px 10px; border-radius: 6px; color: inherit; font-size: 14px; line-height: 20px; text-decoration: none; }
 .ymp a.ymp-change:hover { background: var(--pe-ctl); }
@@ -341,6 +363,9 @@ button.ymp-news.ymp:hover { background: var(--pe-fill-hover); color: var(--g-col
 .ymp-seg button:hover { background: var(--pe-fill-hover); }
 .ymp-seg button[aria-pressed=true] { background: var(--pe-base); box-shadow: 0 1px 2px #0000001a; font-weight: 500; }
 .g-root_theme_dark .ymp-seg button[aria-pressed=true] { background: #474747; }
+/* редкие периоды в меню: ширина кнопки одна при любом выборе */
+.ymp .ymp-seg button.ymp-more-p, .ymp-seg.ymp button.ymp-more-p { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-width: 146px; padding-right: 8px; }
+.ymp-more-p svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .ymp-tools { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .ymp-span { display: flex; align-items: center; gap: 6px; margin-left: auto; white-space: nowrap; }
 .ymp-empty { display: grid; place-items: center; height: 100%; }
@@ -469,8 +494,15 @@ dialog.ymp-zoom::backdrop { background: #00000073; }
 @container ymp-page (max-width: 1360px) {
   .ymp-story { flex-basis: 330px; padding: 18px 20px; }
 }
-@container ymp-page (min-width: 1080px) and (max-width: 1230px) {
+@container ymp-page (min-width: 1080px) and (max-width: 1290px) {
   .ymp-now { display: none; }
+}
+@container ymp-page (min-width: 1020px) and (max-width: 1140px) {
+  .ymp-bar-wrap:has(.ymp-more-p[aria-pressed=true]) .ymp-span { display: none; }
+}
+@container ymp-page (max-width: 1230px) {
+  .ymp-seg.ymp button.ymp-more-p { min-width: 0; }
+  .ymp-more-p [data-short] { font-size: 0; line-height: 0; } .ymp-more-p [data-short]::before { content: attr(data-short); font-size: 13px; line-height: 20px; }
 }
 @container ymp-page (max-width: 1220px) {
   .ymp-story { flex-basis: 300px; }

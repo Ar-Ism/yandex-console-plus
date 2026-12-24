@@ -4,10 +4,11 @@
 (function () {
   'use strict';
   if (window.__ympOn) return;
-  const NAV = window.__ympNav, TABLE = window.__ympTable, nativeFetch = window.fetch;
+  const NAV = window.__ympNav, TABLE = window.__ympTable, C = window.__ympCore, nativeFetch = window.fetch;
   const GEAR = 'M7.2 2h1.6a.2.2 0 0 1 .2.2c0 1.8 2 2.94 3.52 2.03a.2.2 0 0 1 .27.08l.8 1.38a.2.2 0 0 1-.07.27c-1.57.91-1.57 3.17 0 4.08a.2.2 0 0 1 .07.27l-.8 1.38a.2.2 0 0 1-.27.08C10.96 10.86 9 12 9 13.8a.2.2 0 0 1-.2.2H7.2a.2.2 0 0 1-.2-.2c0-1.8-2-2.94-3.52-2.03a.2.2 0 0 1-.27-.08l-.8-1.38a.2.2 0 0 1 .07-.27c1.57-.91 1.57-3.17 0-4.08a.2.2 0 0 1-.07-.27l.8-1.38a.2.2 0 0 1 .27-.08C5.04 5.14 7 4 7 2.2c0-.11.09-.2.2-.2ZM8 9.9a1.9 1.9 0 1 0 0-3.8 1.9 1.9 0 0 0 0 3.8Z';
   const EYE = 'M1.5 8S3.8 3.5 8 3.5 14.5 8 14.5 8 12.2 12.5 8 12.5 1.5 8 1.5 8ZM8 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z', EYE_OFF = EYE + 'M2.5 13.5l11-11';
   const SPANS = [[1, 'Месяц'], [3, '3 месяца'], [12, 'Год']];
+  const DAYS = [[1, 'Последний день'], [7, '7 дней'], [14, '14 дней'], [30, '30 дней'], [90, '90 дней'], ['month', 'Этот месяц'], ['last', 'Прошлый месяц']];
   const NB = '\u00a0', MASK = '•••';
   let kit = null, h, btn;
 
@@ -106,25 +107,25 @@
     for (const k of ['lang', 'context', 'organization']) if (s.q.get(k)) u.searchParams.set(k, s.q.get(k));
     const res = await nativeFetch.call(window, u.href, { headers: s.headers, credentials: 'same-origin' });
     if (!res.ok) throw Object.assign(new Error('HTTP ' + res.status), { status: res.status });
-    const chart = (await res.json()).charts.find((c) => c.id === 'purchase_amount'), out = {}; let ad = '';
-    for (const l of chart?.series || []) if (['adv', 'inapp'].includes(l.id)) for (const p of l.points || []) if (p.y !== null) { const d = String(p.x).slice(0, 10); out[d] = (out[d] || 0) + p.y; if (l.id === 'adv' && d > ad) ad = d; }
-    return Object.defineProperty(out, 'ad', { value: ad });
+    const chart = (await res.json()).charts.find((c) => c.id === 'purchase_amount'), out = {}, buy = {}; let ad = '';
+    for (const l of chart?.series || []) if (['adv', 'inapp'].includes(l.id)) for (const p of l.points || []) if (p.y !== null) { const d = String(p.x).slice(0, 10); out[d] = (out[d] || 0) + p.y; if (l.id === 'inapp') buy[d] = p.y; else if (d > ad) ad = d; }
+    return Object.defineProperties(out, { ad: { value: ad }, buy: { value: buy } });
   }
   // Для столбца «Рост за неделю» хватает сверки раз в три часа, раскрытой панели нужны свежие «Сегодня» и «Вчера»
   async function days(often) {
     const m = money, day = today(), had = m.days;
-    if (m.asking || m.busy.size || (had?.day === day && had.v === 2 && Date.now() - had.at < (often || had.lost || !Object.keys(had.sum).length ? 12e5 : 108e5))) return;
+    if (m.asking || m.busy.size || (had?.day === day && had.v === 3 && Date.now() - had.at < (often || had.lost || !Object.keys(had.sum).length ? 12e5 : 108e5))) return;
     const ids = new Set(m.list.slice(0, 3).flatMap((p) => [...(m.by.get(p)?.games || [])].filter(([, v]) => v[0] > 0).map(([id]) => id)));
     if (!ids.size) return;
     m.asking = true;
-    const todo = [...ids], sum = {}, games = {}; let lost = 0, ad = '';
+    const todo = [...ids], sum = {}, games = {}, buys = {}; let lost = 0, ad = '';
     const work = async () => {
       for (let id; m === money && (id = todo.shift());) {
         let got = null;
         for (let k = 0; k < 2 && !got; k++) { if (k) await wait(1500); got = await daily(id, back(day, 22), day).catch((e) => (e.status === 403 || e.status === 404 ? { none: true } : null)); if (got && !k && !Object.keys(got).length) got = null; }
         // пустой ответ бывает, пока консоль считает: переспросили один раз; снова пусто, значит, данных нет
         if (got?.none) got = {};
-        if (got) { games[id] = got; if (got.ad > ad) ad = got.ad; for (const [d, v] of Object.entries(got)) sum[d] = (sum[d] || 0) + v; } else lost++;
+        if (got) { games[id] = got; if (got.buy && Object.keys(got.buy).length) buys[id] = got.buy; if (got.ad > ad) ad = got.ad; for (const [d, v] of Object.entries(got)) sum[d] = (sum[d] || 0) + v; } else lost++;
       }
     };
     await Promise.all([work(), work(), work()]);
@@ -132,13 +133,159 @@
     if (m !== money) return;
     // не ответила ни одна игра: оставляем прежние числа и пробуем снова через 20 минут
     const stale = lost === ids.size && had?.day === day;
-    m.days = { v: 2, day, at: Date.now(), sum: stale ? had.sum : sum, games: (stale && had.games) || games, ad: stale ? had.ad : ad, lost };
+    m.days = { v: 3, buys: (stale && had.buys) || buys, day, at: Date.now(), sum: stale ? had.sum : sum, games: (stale && had.games) || games, ad: stale ? had.ad : ad, lost };
     if (lost < ids.size) remember(m);
     kit.again();
   }
   // Консоль считает доход по дням с опозданием, обычно дня на три: берём последний день, который у неё уже есть.
   // Смотрим на рекламу: одна свежая покупка не значит, что день посчитан целиком
   const lastDay = (d) => { const now = today(); if (d.ad && d.ad < now) return d.ad; for (let n = 1; n <= 8; n++) if (d.sum[back(now, n)] !== undefined) return back(now, n); return ''; };
+  // ---------- доход по дням за любой период ----------
+  // Последние три недели уже есть у столбца «Рост за неделю». Более старые дни просим, только когда их хотят видеть, и только у игр,
+  // которые в те месяцы что-то приносили. Прошлое не меняется, поэтому храним его в браузере и второй раз не спрашиваем.
+  let hist = null, filling = null;       // hist: { org, g: { игра: { from, to, d: { день: [реклама, покупки] } } }, miss }
+  const soft = () => { if (soft.on) return; soft.on = setTimeout(() => { soft.on = 0; kit.again(); }, 400); };
+  function past() {
+    if (hist?.org === money.org) return hist;
+    const H = hist = { org: money.org, g: {}, miss: new Map(), ready: false, at: 0 };
+    kit.store('readonly', (s) => s.get('days|' + H.org)).catch(() => null).then((x) => { if (x?.v === 1 && x.g) H.g = x.g; H.ready = true; if (H === hist) kit.again(); });
+    return H;
+  }
+  const hoard = (H) => kit.store('readwrite', (s) => s.put({ v: 1, g: H.g }, 'days|' + H.org)).catch(() => {});
+  function absorb(H, D) {
+    if (H.at === D.at) return;
+    H.at = D.at;
+    const first = back(D.day, 22);
+    for (const [id, got] of Object.entries(D.games)) {
+      const had = H.g[id], joins = had && had.to >= back(first, 1), d = joins ? Object.fromEntries(Object.entries(had.d).filter(([x]) => x < first)) : {};
+      for (const [x, v] of Object.entries(got)) { const buy = D.buys?.[id]?.[x] || 0; d[x] = [v - buy, buy]; }
+      H.g[id] = { from: joins && had.from < first ? had.from : first, to: D.day, d };
+    }
+    hoard(H);
+  }
+  const monthsIn = (a, b) => money.list.filter((p) => p >= a.slice(0, 7) && p <= b.slice(0, 7));
+  const earned = (id, a, b) => monthsIn(a, b).some((p) => money.by.get(p)?.games.get(id)?.[0] > 0);
+  // каких дней каких игр не хватает: [игра, куски по порядку от уже известных дней]
+  function gaps(H, from, to) {
+    const out = [], ids = new Set(monthsIn(from, to).flatMap((p) => [...(money.by.get(p)?.games || [])].filter(([, v]) => v[0] > 0).map(([id]) => id)));
+    for (const id of ids) {
+      const e = H.g[id], parts = [];
+      if (e && to > e.to && earned(id, back(e.to, -1), to)) parts.push([back(e.to, -1), to]);
+      const top = e ? back(e.from, 1) : to;
+      if (from <= top && earned(id, from, top)) for (let z = top; z >= from; z = back(z, 90)) parts.push([back(z, 89) < from ? from : back(z, 89), z]);
+      if (parts.length) out.push([id, parts]);
+    }
+    return out;
+  }
+  async function dig(H, jobs) {
+    const run = filling = { all: jobs.length, done: 0 }, here = () => run === filling && H === hist && kit.st.daily && !!document.querySelector('main .games-page');
+    const work = async () => {
+      for (let job; here() && (job = jobs.shift());) {
+        const [id, parts] = job;
+        for (const [a, b] of parts) {
+          let got = null, blank = null;
+          for (let k = 0; k < 3 && !got; k++) {
+            if (k) await wait(1500 * k);
+            const x = await daily(id, a, b).catch((e) => (e.status === 403 || e.status === 404 ? { none: true } : null));
+            if (x?.none) { blank = {}; break; }
+            if (x && Object.keys(x).length) got = x; else if (x) blank = x;     // пусто бывает, пока консоль считает
+          }
+          got ||= blank;
+          if (!got) { H.miss.set(id, Date.now()); break; }
+          const e = H.g[id] ||= { from: a, to: b, d: {} };
+          for (const [x, v] of Object.entries(got)) if (x !== 'none') { const buy = got.buy?.[x] || 0; e.d[x] = [v - buy, buy]; }
+          if (a < e.from) e.from = a;
+          if (b > e.to) e.to = b;
+        }
+        run.done++; soft();
+      }
+    };
+    await Promise.all([work(), work(), work()]);
+    if (run === filling) filling = null;
+    if (H === hist) { if (run.done) hoard(H); kit.again(); }
+  }
+  // выбранные дни: { from, to }; undefined, пока неизвестно, какой день посчитан последним
+  function spanDays() {
+    const D = money.days?.day === today() && money.days.v === 3 ? money.days : null, end = D && lastDay(D), v = kit.st.days, min = money.list[money.list.length - 1] + '-01';
+    if (!end) return undefined;
+    const w = typeof v === 'number' ? { from: back(end, v - 1), to: end } : typeof v === 'string' ? C.monthSpan(v, end) : { from: v.from, to: v.to > end ? end : v.to };
+    if (w.from < min) w.from = min;
+    if (w.from > w.to) w.from = w.to;
+    return w;
+  }
+  const dayName = (w) => { const v = kit.st.days; return w?.month ? C.monthWord(w.month) : typeof v === 'number' && v > 1 ? v + ' дней' : w ? C.range(w.from, w.to) : 'день'; };
+  function dayView() {
+    const w = spanDays(), out = { days: true, w, name: dayName(w), wait: true, total: 0, ads: 0, iap: 0, games: new Map(), by: {}, lost: 0 };
+    if (!w) return out;
+    const H = past(), n = (Date.parse(w.to) - Date.parse(w.from)) / DAY + 1, old = { from: back(w.from, n), to: back(w.from, 1) }, see = n < 7 ? back(w.to, 13) : w.from;
+    if (!H.ready) return out;
+    absorb(H, money.days);
+    const known = (a, b) => monthsIn(a, b).every((p) => money.by.has(p)), skip = (list) => list.filter(([id]) => !(Date.now() - H.miss.get(id) < 6e5));
+    const start = see < money.list[money.list.length - 1] + '-01' ? w.from : see, need = gaps(H, start, w.to), ask = skip(need), can = old.from >= money.list[money.list.length - 1] + '-01';
+    const older = can && !ask.length ? gaps(H, old.from, old.to) : [], later = skip(older);
+    if (!filling && known(start, w.to)) { if (ask.length) dig(H, ask); else if (later.length && known(old.from, old.to)) dig(H, later); }
+    out.wait = !known(start, w.to) || ask.length > 0; out.lost = need.length - ask.length; out.start = start;
+    out.left = out.wait && filling ? Math.round((filling.done / filling.all) * 100) : null;
+    let before = 0;
+    for (const [id, e] of Object.entries(H.g)) for (const [d, [ad, buy]] of Object.entries(e.d)) {
+      if (d >= start && d <= w.to) { const x = out.by[d] ||= [0, 0]; x[0] += ad; x[1] += buy; }
+      if (d >= w.from && d <= w.to) { out.ads += ad; out.iap += buy; out.games.set(id, (out.games.get(id) || 0) + ad + buy); }
+      if (d >= old.from && d <= old.to) before += ad + buy;
+    }
+    out.total = out.ads + out.iap; out.old = old;
+    out.before = can && !out.wait && known(old.from, old.to) && !older.length ? before : null;
+    out.soon = can && !out.wait && (!known(old.from, old.to) || later.length > 0);
+    return out;
+  }
+  const dayNote = (s) => {
+    if (kit.st.hide) return 'Суммы скрыты';
+    if (s.lost) return ['Часть игр не ответила, сумма неполная. ', btn({ class: 'ymp-link', 'data-k': 'dagain', onclick: () => { hist?.miss.clear(); kit.again(); } }, 'Повторить')];
+    if (!s.before) return s.soon ? 'Сравниваю с прошлым…' : '';
+    const k = s.total / s.before - 1, r = Math.round(Math.abs(k) * 100);
+    return [h('span', { class: 'ymp-d', 'data-tone': r ? Math.sign(k) : 0 }, r ? (k > 0 ? '+' : '−') + nf.format(r) + '%' : 'столько же'), ` к ${C.range(s.old.from, s.old.to)}, было ${rub(s.before)}`];
+  };
+  // столбик на каждый день, под курсором день и его суммы
+  function dayBars(s) {
+    if (!s.w || s.wait) return h('div', { class: 'ymp-days', 'aria-hidden': 'true' }, h('span', { class: 'ymp-bone plot' }));
+    const ds = C.dayList(s.start, s.w.to), sum = (d) => (s.by[d] ? s.by[d][0] + s.by[d][1] : 0), max = Math.max(1, ...ds.map(sum)), n = ds.length, step = Math.max(1, Math.ceil(n / 10)), hide = kit.st.hide, few = n <= 14;
+    const tip = h('div', { class: 'ymp-tip', hidden: true }), box = h('div', { class: 'ymp-days', tabindex: 0, role: 'img', 'data-k': 'dchart', 'data-few': few, 'aria-label': `Доход по дням, ${C.range(s.w.from, s.w.to)}: ${rub(s.total)}. Стрелками влево и вправо можно читать дни.` },
+      ds.map((d, i) => { const v = sum(d), bar = h('i'); bar.style.height = hide ? '3px' : `max(${v ? 3 : 1}px, ${((v / max) * 100).toFixed(1)}%)`;
+        return h('span', { class: 'ymp-day', 'data-on': d >= s.w.from }, h('span', { class: 'ymp-col' }, few ? h('span', { class: 'ymp-mval' }, hide ? '' : big1(v)) : null, bar), h('span', { class: 'ymp-mname' }, (n - 1 - i) % step ? '' : h('span', {}, dm(d)))); }), tip);
+    let at = -1;
+    const show = (i) => {
+      const cols = box.querySelectorAll('.ymp-day');
+      if (i === at) return;
+      cols[at]?.removeAttribute('data-now'); at = i; tip.hidden = i < 0;
+      if (i < 0) return;
+      const d = ds[i], [ad, buy] = s.by[d] || [0, 0], c = cols[i], line = (t, v) => h('div', { class: 'ymp-tr' }, h('span', { class: 'ymp-mut' }, t), h('b', {}, rub(v)));
+      c.setAttribute('data-now', '');
+      tip.replaceChildren(h('div', { class: 'ymp-mut' }, C.fullDate(d)), h('b', {}, rub(ad + buy)), ...(hide ? [] : [line('Реклама', ad), line('Покупки', buy)]));
+      const x = c.offsetLeft + c.offsetWidth / 2, right = x > box.clientWidth / 2;
+      tip.style.left = right ? 'auto' : x + 14 + 'px'; tip.style.right = right ? box.clientWidth - x + 14 + 'px' : 'auto';
+    };
+    const near = (e) => { const r = box.getBoundingClientRect(); show(Math.max(0, Math.min(n - 1, Math.floor(((e.clientX - r.left) / r.width) * n)))); };
+    box.addEventListener('pointermove', near); box.addEventListener('pointerdown', near); box.addEventListener('pointerleave', () => show(-1)); box.addEventListener('blur', () => show(-1));
+    box.addEventListener('keydown', (e) => { const go = { ArrowLeft: at < 0 ? n - 1 : at - 1, ArrowRight: at + 1, Home: 0, End: n - 1 }[e.key]; if (go === undefined) return; e.preventDefault(); show(Math.max(0, Math.min(n - 1, go))); });
+    return box;
+  }
+  const big1 = (v) => (v >= 1e5 ? big.format(v) : nf.format(v));
+  // меню «По дням»: готовые периоды и свои даты
+  function dayMenu() {
+    if (!document.querySelector('.ymp-year [popovertarget="ymp-days"]')) { document.getElementById('ymp-days')?.remove(); return; }
+    const { st, set } = kit, own = typeof st.days === 'object', D = money.days?.day === today() ? money.days : null, end = (D && lastDay(D)) || back(today(), 1), min = money.list[money.list.length - 1] + '-01', w = (st.daily && spanDays()) || { from: back(end, 29), to: end };
+    const hint = (id) => (typeof id === 'string' ? C.monthWord(C.monthSpan(id, end).from) : id === 1 ? dm(end) : null);
+    kit.pop('ymp-days', 'Доход по дням', [st.daily, JSON.stringify(st.days), end, min].join('|'), 'right', (n) => {
+      const put = (v) => { n.hidePopover(); set({ daily: true, days: v }); };
+      const field = (k, name, v) => { const i = h('input', { type: 'date', 'data-k': 'dd' + k, 'aria-label': name, min, max: end }); i.value = v; i.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') apply(); }); return i; };
+      const a = field('a', 'С какого дня', w.from), b = field('b', 'По какой день', w.to);
+      const apply = () => { if (!a.value || !b.value) return; const [from, to] = [a.value, b.value].sort(); put({ from: from < min ? min : from, to: to > end ? end : to }); };
+      return [...DAYS.map(([id, name]) => btn({ class: 'ymp-opt', 'aria-pressed': String(!!st.daily && st.days === id), 'data-k': 'dy' + id, onclick: () => put(id) }, name, hint(id) ? h('span', { class: 'ymp-mut' }, hint(id)) : null)),
+        h('span', { class: 'ymp-setname' }, 'Свой период'),
+        h('div', { class: 'ymp-dates' }, a, h('span', { class: 'ymp-mut' }, '–'), b),
+        h('div', { class: 'ymp-packrow' }, btn({ class: 'ymp-packsave', 'data-k': 'dyok', onclick: apply }, own && st.daily ? 'Изменить' : 'Показать'))];
+    });
+  }
+
   // Последние семь посчитанных дней против семи предыдущих. Сегодняшний день неполный, поэтому не участвует.
   function week(id) {
     const d = money.days?.day === today() ? money.days : null;
@@ -194,15 +341,16 @@
       box.append(...(money.state === 'fail' ? [h('span', { class: 'ymp-mut' }, 'Доход не загрузился'), btn({ class: 'ymp-link', 'data-k': 'again', onclick: () => { load(); kit.again(); } }, 'Повторить')] : [h('span', { class: 'ymp-mut' }, 'Доход'), h('span', { class: 'ymp-bone w1' })]));
       return box;
     }
-    const p = ps[0], when = ps.length > 3 ? 'год' : ps.length > 1 ? '3 месяца' : p.slice(0, 4) === money.list[0].slice(0, 4) ? long(p) : full(p);
-    const none = !s.wait && s.lost === ps.length;
-    const mini = kit.s('svg', { class: 'ymp-mini', width: 63, height: 18, 'aria-hidden': 'true' }, barsOf().slice(-13).map((x, i) => { const y = Math.max(3, Math.round(x.part * 18)); return kit.s('rect', { x: i * 5, y: 18 - y, width: 3, height: y, rx: 1, class: ps.includes(x.p) ? 'on' : null }); }));
+    const p = ps[0], when = s.days ? s.name : ps.length > 3 ? 'год' : ps.length > 1 ? '3 месяца' : p.slice(0, 4) === money.list[0].slice(0, 4) ? long(p) : full(p);
+    const none = !s.wait && !s.days && s.lost === ps.length;
+    const mini = kit.s('svg', { class: 'ymp-mini', width: 63, height: 18, 'aria-hidden': 'true' }, (s.days ? dayMini(s) : barsOf()).slice(-13).map((x, i) => { const y = Math.max(3, Math.round(x.part * 18)); return kit.s('rect', { x: i * 5, y: 18 - y, width: 3, height: y, rx: 1, class: x.on ?? ps.includes(x.p) ? 'on' : null }); }));
     box.append(h('span', { class: 'ymp-mut' }, 'Доход за ' + when),
-      h('b', { class: 'ymp-sum', title: s.lost ? 'Консоль отдала не все месяцы' : null }, s.wait ? h('span', { class: 'ymp-bone w1' }) : none ? '—' : rub(s.total)), eye(), ...(s.lost && !none ? [h('span', { class: 'ymp-mut' }, 'неполный')] : money.stuck ? [h('span', { class: 'ymp-mut', title: 'Консоль сейчас не отвечает, показана сумма с прошлого раза' }, 'не обновлён')] : []),
+      h('b', { class: 'ymp-sum', title: !s.lost ? null : s.days ? 'Часть игр не ответила' : 'Консоль отдала не все месяцы' }, s.wait ? h('span', { class: 'ymp-bone w1' }) : none ? '—' : rub(s.total)), eye(), ...(s.lost && !none ? [h('span', { class: 'ymp-mut' }, 'неполный')] : money.stuck ? [h('span', { class: 'ymp-mut', title: 'Консоль сейчас не отвечает, показана сумма с прошлого раза' }, 'не обновлён')] : []),
       btn({ class: 'ymp-fold', 'aria-expanded': String(st.months), 'aria-label': 'Доход по месяцам', title: 'По месяцам', 'data-k': 'fold', onclick: turn }, mini, NAV.icon('M3.5 6 8 10.5 12.5 6')));
     box.addEventListener('click', (e) => { if (!e.target.closest('button')) turn(); });
     return box;
   }
+  const dayMini = (s) => { const ds = s.w ? C.dayList(back(s.w.to, 12), s.w.to) : Array(13).fill(''), v = ds.map((d) => (s.wait || !s.by[d] ? 0 : s.by[d][0] + s.by[d][1])), max = Math.max(1, ...v); return ds.map((d, i) => ({ on: !!s.w && d >= s.w.from, part: kit.st.hide ? 0 : v[i] / max })); };
   // строка под суммой: плюс или минус к прошлому месяцу. Незаконченный месяц с целым не сравниваем, показываем долю
   function note(ps, s) {
     const { list, by } = money, p = ps[0], now = thisMonth();
@@ -222,17 +370,19 @@
   function months(ps, s) {
     const { st, set, seg } = kit, at = money.list.indexOf(ps[0]), end = ps[ps.length - 1];
     const step = (d, name, path) => btn({ class: 'ymp-icon', 'aria-label': name, title: name, 'data-k': 'st' + d, disabled: !money.list[at + d], onclick: () => { pick = money.list[at + d]; kit.again(); } }, NAV.icon(path));
-    const title = ps.length > 1 ? `${ps[0].slice(0, 4) === end.slice(0, 4) ? long(end) : full(end)} – ${full(ps[0])}` : full(ps[0]);
+    const pickDays = btn({ class: 'ymp-more-p', 'aria-pressed': String(!!s.days), 'data-k': 'spdays', popovertarget: 'ymp-days', title: 'Доход по дням' }, s.days ? (typeof st.days === 'object' ? 'Свой период' : DAYS.find((x) => x[0] === st.days)[1]) : 'По дням', NAV.icon('M4.5 6.5 8 10l3.5-3.5')), spans = seg('Период', SPANS, (v) => !s.days && st.span === v, 'sp', (v) => { pick = null; set({ span: v, daily: false }); });
+    spans.append(pickDays);
+    const title = s.days ? s.name : ps.length > 1 ? `${ps[0].slice(0, 4) === end.slice(0, 4) ? long(end) : full(end)} – ${full(ps[0])}` : full(ps[0]);
     return h('section', { class: 'ymp ymp-card ymp-year', 'aria-label': 'Доход по месяцам' },
-      h('div', { class: 'ymp-mwhen' }, h('span', {}, 'Доход за ' + title), ps.length > 1 ? null : [step(1, 'Предыдущий месяц', 'M10 3.5 5.5 8l4.5 4.5'), step(-1, 'Следующий месяц', 'M6 3.5 10.5 8 6 12.5')]),
+      h('div', { class: 'ymp-mwhen' }, h('span', {}, 'Доход за ' + title), s.days || ps.length > 1 ? null : [step(1, 'Предыдущий месяц', 'M10 3.5 5.5 8l4.5 4.5'), step(-1, 'Следующий месяц', 'M6 3.5 10.5 8 6 12.5')]),
       h('div', { class: 'ymp-mhead' }, btn({ class: 'ymp-link', 'data-k': 'fin', onclick: () => document.querySelector('[data-qa="nav-finance"]')?.click() }, 'Документы и выгрузка'),
-        seg('Период', SPANS, (v) => st.span === v, 'sp', (v) => { pick = null; set({ span: v }); })),
+        spans),
       h('div', { class: 'ymp-msum' },
-        h('div', { class: 'ymp-mbig' }, s.wait ? h('span', { class: 'ymp-bone w2' }) : s.lost === ps.length ? '—' : rub(s.total)),
-        h('p', {}, s.wait ? 'Загружаю остальные месяцы…' : note(ps, s)),
+        h('div', { class: 'ymp-mbig' }, s.wait ? h('span', { class: 'ymp-bone w2' }) : !s.days && s.lost === ps.length ? '—' : rub(s.total)),
+        h('p', {}, s.wait ? (s.days ? 'Загружаю дни…' + (s.left ? ` ${s.left}%` : '') : 'Загружаю остальные месяцы…') : s.days ? dayNote(s) : note(ps, s)),
         h('div', { class: 'ymp-mparts' }, s.wait ? null : [h('span', {}, 'Реклама ', h('b', {}, rub(s.ads))), h('span', {}, 'Покупки ', h('b', {}, rub(s.iap)))]),
         daysRow()),
-      h('div', { class: 'ymp-months' }, barsOf().map(({ p, g, part }, i) => {
+      s.days ? dayBars(s) : h('div', { class: 'ymp-months' }, barsOf().map(({ p, g, part }, i) => {
         const bar = h('i'); bar.style.height = `max(3px, ${(part * 100).toFixed(1)}%)`;
         return btn({ class: 'ymp-month', 'aria-pressed': String(ps.includes(p)), 'aria-label': `${full(p)}: ${g ? rub(g.total) : g === null ? 'консоль не ответила' : 'загружается'}`, title: g ? `Весь доход за ${full(p)}: ${rub(g.total)}` : null, 'data-k': 'm' + p, onclick: () => { if (g === null) money.by.delete(p); pick = p; set({ span: 1 }); } },
           h('span', { class: 'ymp-col' }, h('span', { class: 'ymp-mval' }, g ? (st.hide ? '' : g.total >= 1e6 ? big.format(g.total) : nf.format(g.total)) : g === null ? '—' : ''), bar),
@@ -250,7 +400,7 @@
     kit = k; ({ h, btn } = k);
     fresh();
     if (money.state !== 'ready') { if (slot.dataset.sig !== 'wait') { slot.dataset.sig = 'wait'; slot.replaceChildren(h('span', { class: 'ymp-bone w2' })); } return; }
-    const { list, by } = money, p = mine.game === game && list.includes(mine.p) ? mine.p : list[0], i = list.indexOf(p), q = list[i + 1];
+    const { list, by } = money, p = mine.game === game && list.includes(mine.p) ? mine.p : (k.st.period === 'last' && list[1]) || list[0], i = list.indexOf(p), q = list[i + 1];
     pull([p, q].filter(Boolean));
     const of = (x) => (by.get(x) ? by.get(x).games.get(game) || [0, 0, 0] : by.get(x));   // нет строки: игра в этом месяце ничего не принесла
     const sig = [game, p, kit.st.hide, large, ...list.map((x) => of(x) ?? typeof of(x))].join('|');
@@ -366,7 +516,8 @@
     zone('настройки', settings);
     const cells = zone('home', income);
     zone('table', () => TABLE.sync(tk, { on: tk.st.on, idle: !['', 'wait'].includes(money.state) && !money.busy.size, ...(cells || {}) }));
-    if (cells && (k.st.months || TABLE.wants('week'))) days(k.st.months);
+    if (cells && (k.st.months || k.st.daily || TABLE.wants('week'))) days(k.st.months);
+    zone('дни', dayMenu);
   }
   function income(able) {
     const k = kit, { st } = k;
@@ -383,10 +534,10 @@
     const year = document.querySelector('.games-page .ymp-year:not([data-bye])');
     if (year && !got) year.remove(); else if (year && !st.months) NAV.drop(year);
     if (got) pull();
-    const ps = got ? chosen() : [], s = got ? sumOf(ps) : {};
+    const ps = got ? chosen() : [], s = !got ? {} : st.daily ? dayView() : sumOf(ps), more = s.days ? [s.name, s.left, s.before, s.soon, JSON.stringify(st.days)].join() : '';
     // график рисуем целиком, когда пришли все месяцы, чтобы кнопка под курсором не менялась на ходу
-    if (show) k.place(row, '.ymp-money', [money.state, money.stuck, money.at, ...ps, s.wait, s.total, s.lost, st.hide, st.months, money.by.size >= money.list.length].join('|'), () => chip(ps, s), (n) => row.append(n));
-    if (got && st.months) { document.querySelector('.ymp-year[data-bye]')?.remove(); const node = k.place(row.parentElement, '.ymp-year', [money.at, ...ps, money.by.size, sumOf(money.list.filter((p) => money.by.has(p))).total, st.hide, money.asking, money.days?.at, today()].join('|'), () => months(ps, s), (n) => row.after(n)); if (!year) NAV.grow(node); }
+    if (show) k.place(row, '.ymp-money', [money.state, more, money.stuck, money.at, ...ps, s.wait, s.total, s.lost, st.hide, st.months, money.by.size >= money.list.length].join('|'), () => chip(ps, s), (n) => row.append(n));
+    if (got && st.months) { document.querySelector('.ymp-year[data-bye]')?.remove(); const node = k.place(row.parentElement, '.ymp-year', [money.at, more, s.wait, s.total, s.lost, ...ps, money.by.size, sumOf(money.list.filter((p) => money.by.has(p))).total, st.hide, money.asking, money.days?.at, today()].join('|'), () => months(ps, s), (n) => row.after(n)); if (!year) NAV.grow(node); }
     return got ? cells(s) : null;
   }
 

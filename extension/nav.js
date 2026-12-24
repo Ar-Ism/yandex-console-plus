@@ -21,9 +21,17 @@
     });
   }
 
+  // «Развитие игры» с метриками открывают чаще, чем «Привлечение игроков»: ставим эту группу выше
+  function raised(items) {
+    const from = items.findIndex((it) => it.id === GROUP + 'development'), to = items.findIndex((it) => it.id === GROUP + 'acquisition');
+    if (to < 0 || from < to) return items;
+    let end = from + 1;
+    while (end < items.length && items[end].nested) end++;
+    return [...items.slice(0, to), ...items.slice(from, end), ...items.slice(to, from), ...items.slice(end)];
+  }
   // «Страны и регионы» у Яндекса висят отдельно внизу; им место рядом с версиями игры
-  function ordered(items) {
-    const at = items.findIndex((it) => it.id === 'regions'), head = items.findIndex((it) => it.group);
+  function ordered(all) {
+    const items = raised(all), at = items.findIndex((it) => it.id === 'regions'), head = items.findIndex((it) => it.group);
     if (at < 0 || head < 0 || at < head) return items;
     const list = items.filter((_, i) => i !== at);
     let end = head + 1;

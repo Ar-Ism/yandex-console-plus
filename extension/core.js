@@ -26,6 +26,7 @@
   const fullDate = (d) => f2.format(toMs(d));
   const longDate = (d) => f4.format(toMs(d)).replace(' ', NB);
   const monthName = (d) => f3.format(toMs(d)).replace('.', '');
+  const monthWord = (d) => df({ month: 'long' }).format(toMs(d));
   const range = (a, b) => (a === b ? shortDate(a) : shortDate(a) + ' – ' + shortDate(b));
   const pct = (r) => nf(Math.abs(r) < 0.0995 ? 1 : 0).format(Math.abs(r) * 100) + '%';
   const times = (r) => {
@@ -137,6 +138,13 @@
   const lineStat = (m, l, period) => stat({ ...m, map: l.map, weight: l.weight !== undefined ? l.weight : m.weight, last: l.last || m.last }, period);
 
   // ---------- период ----------
+  // «Этот месяц» и «Прошлый месяц» считаем от последнего дня, который консоль уже посчитала
+  function monthSpan(id, last) {
+    const first = last.slice(0, 8) + '01';
+    if (id === 'month') return { from: first, to: last, month: first };
+    const to = addDays(first, -1), from = to.slice(0, 8) + '01';
+    return { from, to, month: from };
+  }
   // period: число дней или { from, to }
   function windowOf(m, period) {
     let from, to;
@@ -274,7 +282,7 @@
     return out;
   }
 
-  const api = { plural, hide: false, build, windowOf, avg, stat, lineStat, leaders, buckets, ticks, story, turningPoint, dayList, addDays, isNum, num, fmt, pct, times, days, shortDate, fullDate, monthName, range };
+  const api = { plural, hide: false, build, monthSpan, windowOf, avg, stat, lineStat, leaders, buckets, ticks, story, turningPoint, dayList, addDays, isNum, num, fmt, pct, times, days, shortDate, fullDate, monthName, monthWord, range };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else Object.defineProperty(window, '__ympCore', { value: api, configurable: true });
 })();

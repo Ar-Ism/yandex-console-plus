@@ -36,9 +36,11 @@ body.g-root_theme_dark {
 .ymp-top .topbar .brand-logo { display: block; width: auto; height: 22px; }
 .ymp-top .topbar .g-button { --g-button-text-color: var(--pe-sub); --g-button-text-color-hover: var(--pe-text); --g-button-background-color: transparent; --g-button-background-color-hover: var(--pe-hover); --g-button-height: 28px; --g-button-border-radius: 7px; --g-button-padding: 10px; font-size: 13px; }
 .ymp-top .topbar nav.g-flex { gap: 2px !important; }
-/* разделы консоли по центру шапки, пока там хватает места */
+/* разделы от левого края страницы, компания до правого: страница не шире 1440px и стоит по центру; где окно уже, всё идёт сразу за логотипом */
 .ymp-top .topbar nav .g-button { --g-button-height: 32px; --g-button-padding: 16px; --g-button-border-radius: 8px; font-size: 14px; }
-@media (min-width: 1100px) { .ymp-top .topbar nav:has([data-qa="nav-games"]) { position: absolute; left: 50%; transform: translateX(-50%); } .ymp-top .topbar .header-context { margin-left: auto; } }
+.ymp-top .topbar:has([data-qa="nav-games"]) .header-brand { width: auto; min-width: max(132px, 50% - 746px); }
+.ymp-top .topbar .header-context { margin-left: auto; }
+.ymp-top .topbar:has(.header-context) .header-actions { min-width: calc(50% - 722px); justify-content: flex-end; }
 .ymp-top .topbar .g-button[aria-current] { --g-button-text-color: var(--pe-text); --g-button-text-color-hover: var(--pe-text); --g-button-background-color: var(--pe-active); --g-button-background-color-hover: var(--pe-active); font-weight: 500; }
 .ymp-top .topbar .g-select-control { border-radius: 7px; }
 .ymp-top .topbar .g-select-control:hover { background-color: var(--pe-hover); }

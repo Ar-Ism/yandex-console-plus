@@ -45,11 +45,12 @@
     rev: {
       hash: 'reviews', api: 'game-reviews', ask: { sort: 'by_time', limit: 20 },
       read(j, old) {
-        const all = list(j.reviews).map((r) => [String(r.id), +new Date(r.time ?? 0) || 0]), ids = all.map((x) => x[0]);
+        const all = list(j.reviews).map((r) => [String(r.id), +new Date(r.time ?? 0) || 0, r]), ids = all.map((x) => x[0]), floor = ids.length < 20 ? 0 : Math.min(...all.map((x) => x[1]));
         const total = j.reviewCount ?? j.listControls?.matchedCount ?? null;
-        if (!old?.ids) return { ids, floor: ids.length < 20 ? 0 : Math.min(...all.map((x) => x[1])), n: 0, total };
-        const n = all.filter(([id, t]) => !old.ids.includes(id) && t >= old.floor).length;
-        return { ids: old.ids, floor: old.floor, n, total };
+        if (!old?.ids) return { ids, floor, n: 0, total };
+        // сами новые отзывы храним для общего списка, last станет отметкой «прочитано»
+        const got = all.filter(([id, t]) => !old.ids.includes(id) && t >= old.floor);
+        return { ids: old.ids, floor: old.floor, n: got.length, total, ...(got.length ? { last: { ids, floor }, fresh: got.map(([, t, r]) => [t, r.rating?.value ?? null, String(r.text || '').slice(0, 400)]) } : {}) };
       }
     },
     // Метрики: в среднем за последние семь посчитанных дней и за семь до них. Консоль отстаёт на несколько дней, поэтому просим с запасом.
@@ -142,11 +143,11 @@
   const again = () => { timer ||= setTimeout(() => { timer = 0; kit?.again(); }, 150); };
   // Игры на экране первыми. Где что-то идёт, сверяем раз в час, остальные тесты и акции раз в три часа, даты два раза в день.
   function pull(ids) {
-    const o = own, now = Date.now(), todo = [], need = [...(shown('upd') || shown('add') ? ['dates'] : []), ...RUN, ...(MET.some(shown) ? ['met'] : []), ...(kit.st.cols.rev === false ? [] : ['rev'])];
+    const o = own, now = Date.now(), todo = [], need = [...(shown('upd') || shown('add') ? ['dates'] : []), ...RUN, ...(MET.some(shown) ? ['met'] : []), 'rev'];
     if (o.busy || now < o.halt || !ctx.idle) return;
     // у удалённой игры спрашивать нечего
     for (const id of ids) if (dead(id)) for (const [k, x] of [['dates', ['', '']], ['rev', { n: 0, total: null }], ['met', {}], ...RUN.map((r) => [r, []])]) (o.by[id] ||= {})[k] ||= [0, x];
-    for (const id of ids) if (rows.get(id)?.canOpen !== false && !dead(id)) for (const k of need) { const x = o.by[id]?.[k]; if (!x || (k === 'rev' && x[1].total === undefined) || now - x[0] > (k === 'dates' ? 12 : k === 'rev' || x[1].length ? 1 : 3) * HOUR) todo.push([id, k]); }
+    for (const id of ids) if (rows.get(id)?.canOpen !== false && !dead(id)) for (const k of need) { const x = o.by[id]?.[k]; if (!x || (k === 'rev' && (x[1].total === undefined || (x[1].n && !x[1].fresh))) || now - x[0] > (k === 'dates' ? 12 : k === 'rev' || x[1].length ? 1 : 3) * HOUR) todo.push([id, k]); }
     if (!todo.length) return;
     const late = (k) => (k === 'rev' ? 2 : k === 'met' ? 1 : 0);
     todo.sort((a, b) => late(a[1]) - late(b[1]));      // метрики и отзывы последними, чтобы не задерживать тесты и даты
@@ -663,14 +664,14 @@
     const html = document.documentElement, root = document.querySelector('main .games-page'), table = root?.querySelector('.games-table');
     if (!root || !c.on || !sess) {
       drop();
-      root?.querySelectorAll('.ymp-gcell, .ymp-sort, .ymp-cfg, .ymp-only, .ymp-view, .ymp-news').forEach((n) => n.remove());
+      root?.querySelectorAll('.ymp-gcell, .ymp-sort, .ymp-cfg, .ymp-only, .ymp-view, .ymp-news, .ymp-inbox').forEach((n) => n.remove());
       root?.querySelector('.games-table')?.removeAttribute('data-ymp-dense'); shorten(table?.querySelector('thead > tr'), false); table?.querySelectorAll('thead th').forEach((th) => quiet(th, false));
       root?.querySelectorAll('[data-ymp-st]').forEach((n) => { delete n.dataset.ympSt; n.removeAttribute('title'); });
       root?.querySelectorAll('.games-filters [data-ymp-off]').forEach((n) => n.removeAttribute('data-ymp-off'));
       root?.querySelector('.games-filters')?.removeAttribute('data-ymp-mix');
       root?.querySelectorAll('tbody > tr').forEach((r) => { r.style.removeProperty('order'); r.removeAttribute('data-ymp-off'); });
       html.style.removeProperty('--ymp-gt'); lined = '';
-      if (!root) document.querySelectorAll('#ymp-cols, #ymp-only, #ymp-view, #ymp-news').forEach((n) => n.remove());
+      if (!root) document.querySelectorAll('#ymp-cols, #ymp-only, #ymp-view, #ymp-news, #ymp-inbox').forEach((n) => n.remove());
       for (const id of Object.keys(COLS)) html.classList.remove('ymp-no-' + id);
       // вид Яндекса: если показана собранная нами страница, просим консоль вернуть свою
       const now = root && !c.on ? [...root.querySelectorAll('.games-table tbody > tr')].map(idOf).filter(Boolean).join() : '';
@@ -722,7 +723,7 @@
     if (sig === last || last.split('|')[0] !== real.join()) settle(); else glide(trs, settle);
     last = sig;
 
-    filter(root, all); columns(root); changes(root); remember(); if (real.length) land(at);
+    filter(root, all); columns(root); changes(root); inbox(root); remember(); if (real.length) land(at);
     const [askQ, askF] = at ? at.key.split(/\|(?=[^|]*$)/) : ['', ''], deep = !!at && !askF && buried();
     if (deep && !crew(askQ, '') && lists.get(at.key) && !at.dug) { at.dug = true; grave(askQ).then(again, () => {}); }
     if (at?.paged && !lists.get(at.key)) { if (!at.sent) { at.sent = true; roster(at.q, at.total).then(again, () => {}); } }
@@ -739,20 +740,7 @@
   }
 
   // ---------- окошки: столбцы и фильтр ----------
-  function pop(id, label, sig, side, make) {
-    let n = document.getElementById(id);
-    if (!n) {
-      n = h('div', { class: 'ymp ymp-pop ymp-menu', id, popover: 'auto', role: 'dialog', 'aria-label': label });
-      const hide = () => n.hidePopover();
-      n.addEventListener('beforetoggle', (e) => {
-        const r = document.querySelector(`[popovertarget="${id}"]`)?.getBoundingClientRect(), wide = document.body.getBoundingClientRect().right;
-        if (r) { n.style.top = r.bottom + 6 + 'px'; n.style[side] = `max(8px, min(${side === 'left' ? r.left : wide - r.right}px, 100vw - var(--ymp-w, 0px) - 8px))`; n.style.setProperty('--ymp-top', r.bottom + 14 + 'px'); }
-        if (e.newState === 'open') addEventListener('scroll', hide, { once: true, passive: true }); else removeEventListener('scroll', hide);
-      });
-      document.body.append(n);
-    }
-    if (n.dataset.sig !== sig) { const at = n.querySelector('.ymp-colset')?.scrollTop; n.dataset.sig = sig; n.replaceChildren(...make(n)); if (at) n.querySelector('.ymp-colset').scrollTop = at; }
-  }
+  const pop = (...a) => kit.pop(...a);
   // Заготовки: готовые наборы столбцов. Галочки меняют таблицу сразу, но в заготовке остаются только после «Сохранить»;
   // выбрали другую, не сохранив: прежняя осталась какой была.
   const only = (...ids) => Object.fromEntries(Object.keys(COLS).map((id) => [id, ids.includes(id)]));
@@ -843,6 +831,24 @@
       h('b', {}, rows.get(x.id).title), h('span', { class: 'ymp-mut' }, day(new Intl.DateTimeFormat('sv-SE').format(x.at))), h('span', { class: x.tone ? 'ymp-d' : 'ymp-mut', 'data-tone': x.tone || null }, x.text)))]);
     const n = document.getElementById('ymp-news');
     if (!n.ympTap) { n.ympTap = true; n.addEventListener('toggle', (e) => { if (e.newState === 'open') { news.read = Date.now(); news.open = true; save(); } else if (n.isConnected) kit.again(); }); }
+  }
+  // Новые отзывы всех игр одним списком. Кнопки нет, пока нет новых; «Прочитано» снимает отметки сразу у всех игр.
+  const TALK = 'M8 2.8c3.2 0 5.7 2 5.7 4.7S11.2 12.2 8 12.2c-.7 0-1.3-.1-1.9-.3L3 13.2l.8-2.5C2.8 9.9 2.3 8.8 2.3 7.5 2.3 4.8 4.8 2.8 8 2.8Z';
+  function inbox(root) {
+    const find = root.querySelector('.games-search'), ids = [...rows.keys()].filter((id) => own.by[id]?.rev?.[1].fresh?.length && own.by[id].rev[1].n), sum = ids.reduce((a, id) => a + own.by[id].rev[1].n, 0);
+    if (!find || !sum) { root.querySelector('.ymp-inbox')?.remove(); document.getElementById('ymp-inbox')?.remove(); return; }
+    const name = 'Новые отзывы: ' + sum;
+    kit.place(find.parentElement, '.ymp-inbox', String(sum), () => btn({ class: 'ymp ymp-inbox', 'data-k': 'inbox', popovertarget: 'ymp-inbox', title: name, 'aria-label': name }, NAV.icon(TALK), String(sum)), (n) => (root.querySelector('.ymp-news') || find).after(n));
+    const all = ids.flatMap((id) => own.by[id].rev[1].fresh.map((x) => [id, ...x])).sort((a, b) => b[1] - a[1]);
+    pop('ymp-inbox', 'Новые отзывы', JSON.stringify(all.map((x) => [x[0], x[1]])), 'left', (n) => [
+      h('div', { class: 'ymp-inhead' }, h('span', { class: 'ymp-setname' }, 'Новые отзывы'), btn({ class: 'ymp-link', 'data-k': 'inread', onclick: () => {
+        n.hidePopover();
+        for (const id of ids) { const x = own.by[id].rev[1]; own.by[id].rev[1] = { ...x.last, n: 0, total: x.total }; }
+        keep(); kit.again();
+      } }, 'Прочитано')),
+      ...all.map(([id, t, stars, text]) => h('a', { class: 'ymp-change ymp-said', href: `/console/games/${id}#reviews`, onclick: (e) => { n.hidePopover(); jump(e, id, 'reviews'); } },
+        h('b', {}, rows.get(id).title), h('span', { class: 'ymp-mut' }, t ? day(new Intl.DateTimeFormat('sv-SE').format(t)) : ''),
+        h('span', {}, stars ? h('span', { class: 'ymp-stars', role: 'img', 'aria-label': `Оценка ${stars} из 5` }, '★'.repeat(Math.round(stars)), h('i', {}, '★'.repeat(Math.max(0, 5 - Math.round(stars))))) : null, text || h('span', { class: 'ymp-mut' }, 'Без текста'))))]);
   }
   // Кнопка в начале строки, левее статусов. В меню, как в фильтрах магазинов: ничего не отмечено — видно всё, отмечено — видно только отмеченное.
   // Общая строка статусов остаётся простым переключателем, редкий «Архив» (раньше «Сняты с публикации») живёт только в меню.

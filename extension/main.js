@@ -7,12 +7,13 @@
   const C = window.__ympCore, NAV = window.__ympNav, HOME = window.__ympHome, TABLE = window.__ympTable, GUARD = window.__ympGuard;
   const KEY = 'ymp-settings-3';
   const PERIODS = [[7, '7 дней'], [30, '30 дней'], [90, '90 дней'], [365, 'Год']];
+  const EXTRA = [[1, 'Последний день'], [14, '14 дней'], ['month', 'Этот месяц'], ['last', 'Прошлый месяц']];   // в меню рядом
   const GROUPS = [['day', 'Дни'], ['week', 'Недели'], ['month', 'Месяцы']];
   const VIEWS = { overview: 'Обзор', game: 'Игровые', performance: 'Технические', adv: 'Монетизация' };
   const TREE = [...Object.entries(VIEWS), ['purchases', 'Покупки']];   // подпункты «Метрик» в левом меню
   const SALES = ['purchases', 'purchase-report', 'transactions'];   // родные вкладки, где одни суммы
   const OWN_TABS = ['game', 'performance', 'adv'];   // родные вкладки, вместо содержимого которых показываем своё
-  let st = { on: true, theme: null, hide: false, months: false, span: 1, sort: null, cols: {}, pack: 'base', packs: {}, mine: [], prior: null, pick: null, period: 30, view: 'overview', metric: 'players', prev: true, smooth: null, marks: true, tree: true };
+  let st = { on: true, theme: null, hide: false, months: false, span: 1, sort: null, cols: {}, pack: 'base', packs: {}, mine: [], prior: null, pick: null, daily: false, days: 30, period: 30, view: 'overview', metric: 'players', prev: true, smooth: null, marks: true, tree: true };
   try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* пусто */ }
   if (st.dark) st.theme = 'dark';   // так тема хранилась до версии 4.2
   if (st.rank) st.sort = { by: 'inc', dir: -1 };   // до версии 4.13 сортировать можно было только по доходу
@@ -20,7 +21,7 @@
   st.mine = Array.isArray(st.mine) ? st.mine.filter((x) => x?.id && x.name && x.cols).map((x) => (x.show?.st && x.show.run ? x : { ...x, sort: st.sort || null, show: { st: ['published'], run: [] } })) : [];
   if (!Array.isArray(st.pick?.st) || !Array.isArray(st.pick.run)) st.pick = null;
   for (const k of ['cols', 'packs']) if (!st[k] || typeof st[k] !== 'object') st[k] = {};
-  if (!PERIODS.some((p) => p[0] === st.period)) st.period = 30;
+  if (![...PERIODS, ...EXTRA].some((p) => p[0] === st.period)) st.period = 30;
   if (!VIEWS[st.view]) st.view = 'overview';
   // «Новое оформление включено» и «сейчас его можно показывать» разные вещи: пока консоль сломана целиком, показываем вид Яндекса, а выбор помним
   let wish = st.on;
@@ -175,8 +176,9 @@
   }
   // Порядок загрузки: сначала дни, нужные выбранному периоду и сравнению с прошлым, и каждая часть сразу идёт на экран.
   // Остальной год догружается следом и перерисовывает страницу, только если он сейчас виден.
-  const nearDays = () => Math.min(2 * st.period, 180);
-  const covered = (e) => !custom && 2 * st.period <= e.days;
+  const reach = () => ({ month: 31, last: 47 })[st.period] || Math.max(st.period, 14);   // на сколько дней назад смотрит период; «прошлый месяц» вместе со сравнением уходит на три месяца
+  const nearDays = () => Math.min(2 * reach(), 180);
+  const covered = (e) => !custom && 2 * reach() <= e.days;
   const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
   const later = () => { stamp++; schedule(); };
   function merge(all, c) {            // дни до уже загруженных приписываем спереди
@@ -331,8 +333,10 @@
     if (to) to.scrollIntoView({ block: 'start', behavior: calm() ? 'auto' : 'smooth' }); else window.scrollTo(0, 0);
   }
 
-  const period = () => custom || st.period;
-  const periodDays = () => (custom ? C.dayList(custom.from, custom.to).length : st.period);
+  const lastDay = () => { const e = (req && cache.get(keyOf(req))) || home(); return e?.M?.get('players')?.last || C.addDays(today(), -1); };
+  const period = () => custom || (typeof st.period === 'string' ? C.monthSpan(st.period, lastDay()) : st.period);
+  const around = () => { const p = period(); return p === 1 ? 14 : p; };   // график одного дня: сам день и две недели рядом
+  const periodDays = () => { const p = around(); return typeof p === 'object' ? C.dayList(p.from, p.to).length : p; };
   const groupNow = () => group || (periodDays() > 200 ? 'week' : 'day');
 
   const secret = (m) => st.hide && m.unit === '₽';
@@ -358,7 +362,19 @@
       rest.map((t) => one(t.dataset.tab, t.textContent.trim(), () => nativeTab(t.dataset.tab)?.click(), t.disabled))));
     return box;
   }
-  const buildPeriods = () => { const n = seg('Период', PERIODS, (v) => !custom && st.period === v, 'p', (v) => { custom = null; group = null; set({ period: v }); }); n.classList.add('ymp', 'ymp-periods'); return n; };
+  // Частые периоды кнопками, остальные в меню рядом. Ширина кнопки меню постоянная, чтобы соседи не сдвигались.
+  const take = (v) => { custom = null; group = null; set({ period: v }); };
+  function periods(list, key) {
+    const now = custom ? null : EXTRA.find((p) => p[0] === st.period), n = seg('Период', list, (v) => !custom && st.period === v, key, take);
+    n.append(btn({ class: 'ymp-more-p', 'aria-pressed': String(!!now), 'data-k': key + 'more', popovertarget: 'ymp-per' }, h('span', { 'data-short': now ? null : 'Ещё' }, now ? now[1] : 'Ещё периоды'), NAV.icon('M4.5 6.5 8 10l3.5-3.5')));
+    return n;
+  }
+  function periodMenu() {
+    if (!document.querySelector('[popovertarget="ymp-per"]')) { document.getElementById('ymp-per')?.remove(); return; }
+    const last = lastDay(), hint = (id) => (typeof id === 'string' ? C.monthWord(C.monthSpan(id, last).from) : id === 1 ? C.shortDate(last) : null);
+    pop('ymp-per', 'Ещё периоды', [st.period, !!custom, last].join('|'), 'left', (n) => EXTRA.map(([id, name]) => btn({ class: 'ymp-opt', 'aria-pressed': String(!custom && st.period === id), 'data-k': 'pe' + id, onclick: () => { n.hidePopover(); take(id); } }, name, hint(id) ? h('span', { class: 'ymp-mut' }, hint(id)) : null)));
+  }
+  const buildPeriods = () => { const n = periods(PERIODS, 'p'); n.classList.add('ymp', 'ymp-periods'); return n; };
   function buildTools(M) {
     const box = h('div', { class: 'ymp ymp-tools' }, seg('Разбивка', GROUPS, (v) => groupNow() === v, 'g', (v) => { group = v; render(); }));
     const p = M?.get('players');
@@ -394,7 +410,7 @@
   const glyph = (id) => { const n = NAV.icon(PICS[id]); n.setAttribute('class', 'ymp-glyph'); return n; };
   const tile = (id) => h('span', { class: 'ymp-tilei' }, glyph(id));
   const SPOT = { aud: ['people', 1], catalog: ['grid', 4], play: ['clock', 5], back: ['back', 1], load: ['bolt', 2], money: ['coin', 3], ads: ['screen', 4], buy: ['bag', 5] };
-  const spanName = (per) => (typeof per === 'object' ? 'за период' : per === 365 ? 'за год' : `за ${per} дней`);
+  const spanName = (per) => (per.month ? 'за ' + C.monthWord(per.month) : typeof per === 'object' ? 'за период' : per === 365 ? 'за год' : per === 1 ? 'за день' : `за ${per} дней`);
 
   // ---------- обзор ----------
   const KPIS = [['players', 'Игроки в день', 'people'], ['new', 'Новые в день', 'fresh'], ['income', 'Доход', 'coin'], ['time', 'Среднее время', 'clock'], ['retention_d1', 'Retention D1', 'back'], ['rating', 'Рейтинг, СНГ', 'star']];
@@ -436,7 +452,7 @@
     ['Технические', 'performance', 'load', 'bolt', 2, ['load75', 'Загрузка у 75% игроков'], [['load95', 'Загрузка у 95% игроков', 'sand'], ['tti_all', 'Можно играть, 50% игроков', 'play', null, '50% игроков'], ['tti_all', 'Можно играть, 75% игроков', 'play', null, '75% игроков']]]
   ];
   const home = () => cache.get(keyOf({ game: gameId(), device: '__total__', country: '__total__' }));
-  const near = () => Math.min(st.period, 90);
+  const near = () => (typeof st.period === 'string' ? C.monthSpan(st.period, lastDay()) : Math.min(st.period, 90));
   // график главного числа: одна линия с заливкой в цвете группы
   function spark(m, per) {
     const w = C.windowOf(m, per), ds = C.dayList(w.from, w.to), n = Math.ceil(ds.length / 45), pts = [];
@@ -449,7 +465,7 @@
   function buildPulse(e) {
     const M = e.M || new Map(), per = near(), far = NAV.icon('M6 3.5 10.5 8 6 12.5');
     const top = h('header', {}, h('h2', {}, 'Метрики'),
-      seg('Период', PERIODS.slice(0, 3), (v) => per === v, 'pp', (v) => { custom = null; group = null; set({ period: v }); }));
+      periods(PERIODS.slice(0, 3), 'pp'));
     if (e.state === 'error') return h('section', { class: 'ymp ymp-pulse' }, h('header', {}, h('h2', {}, 'Метрики')), h('div', { class: 'ymp-card ymp-wait ymp-hold' }, h('div', {}, h('p', {}, 'Консоль не отдала метрики.'), h('span', { class: 'ymp-acts' }, btn({ class: 'ymp-link', 'data-k': 'pagain', onclick: () => { load(e.r); render(); } }, 'Повторить')))));
     const read = (id, label) => {
       const m = M.get(id), line = label && m?.lines.find((l) => l.label === label), x = line ? { ...m, map: line.map } : m;
@@ -477,7 +493,7 @@
     if (seen) early(true);
     const e = seen ? home() : null, box = grid?.parentElement;
     if (!e) { document.querySelector('.ymp-pulse')?.remove(); return; }
-    place(box, '.ymp-pulse', [stamp, e.at, e.state, e.money, near(), HOME?.earning()].join('|'), () => buildPulse(e), (n) => grid.after(n));
+    place(box, '.ymp-pulse', [stamp, e.at, e.state, e.money, JSON.stringify(near()), HOME?.earning()].join('|'), () => buildPulse(e), (n) => grid.after(n));
     earnings();
   }
   // родные карточки ведут в те же разделы метрик
@@ -598,7 +614,7 @@
     const W = Math.floor(box.clientWidth), H = Math.floor(box.clientHeight);
     if (!m || W < 150 || H < 80) return;
     if (secret(m)) { box.replaceChildren(h('p', { class: 'ymp-mut ymp-empty' }, h('span', {}, 'Доход скрыт. ', btn({ class: 'ymp-link', 'data-k': 'unhide', onclick: () => set({ hide: false }) }, 'Показать')))); return; }
-    const w = C.windowOf(m, period()), g = groupNow(), bs = C.buckets(w.from, w.to, g), n = bs.length;
+    const w = C.windowOf(m, around()), g = groupNow(), bs = C.buckets(w.from, w.to, g), n = bs.length;
     const canSmooth = g === 'day' && n >= 21 && !m.level, smooth = canSmooth && ((big ? st.smooth : null) ?? (m.noisy || n > 45));
     const val = (map, b, weight) => (m.level ? map.get(b[b.length - 1]) ?? null : C.avg(map, b, weight));
     const roll = (map, d, weight) => (map.has(d) ? C.avg(map, C.dayList(C.addDays(d, -6), d), weight) : null);
@@ -735,7 +751,23 @@
   const render = () => { stamp++; safeSync(); };
   const safeSync = () => { GUARD.zone('sync', sync); GUARD.watch(); };
 
-  const kit = { st, set, h, s, btn, seg, place, again: () => safeSync() };
+  // окошко под кнопкой: одно на всех, у каждого списка своё содержимое
+  function pop(id, label, sig, side, make) {
+    let n = document.getElementById(id);
+    if (!n) {
+      n = h('div', { class: 'ymp ymp-pop ymp-menu', id, popover: 'auto', role: 'dialog', 'aria-label': label });
+      const hide = () => n.hidePopover();
+      n.addEventListener('beforetoggle', (e) => {
+        const r = [...document.querySelectorAll(`[popovertarget="${id}"]`)].find((b) => b.getClientRects().length)?.getBoundingClientRect(), wide = document.body.getBoundingClientRect().right;
+        if (r) { n.style.top = r.bottom + 6 + 'px'; n.style[side] = `max(8px, min(${side === 'left' ? r.left : wide - r.right}px, 100vw - var(--ymp-w, 0px) - 8px))`; n.style.setProperty('--ymp-top', r.bottom + 14 + 'px'); }
+        if (e.newState === 'open') addEventListener('scroll', hide, { once: true, passive: true }); else removeEventListener('scroll', hide);
+      });
+      document.body.append(n);
+    }
+    if (n.dataset.sig !== sig) { const at = n.querySelector('.ymp-colset')?.scrollTop; n.dataset.sig = sig; n.replaceChildren(...make(n)); if (at) n.querySelector('.ymp-colset').scrollTop = at; }
+    return n;
+  }
+  const kit = { st, set, h, s, btn, seg, place, pop, store, again: () => safeSync() };
   const earnings = () => document.querySelectorAll('.ymp-earn').forEach((n) => HOME?.earn(n, gameId(), kit, !!n.closest('.ymp-dash')));
   // «Метрики» в меню: с другой страницы открывают обзор вместе со списком разделов, внутри метрик сворачивают и разворачивают список
   function fold() {
@@ -779,6 +811,7 @@
     if (st.on) zone('рейтинг', () => NAV?.ratings());
     zone('menu', (on) => NAV?.links(on && st.on, gameId()));
     zone('dash', (on) => metrics(on && st.on, active));
+    zone('периоды', periodMenu);
     // столбцам не хватило мест: рисуем обычной таблицей сразу, не дожидаясь проверки
     if (ok('table') && GUARD.uneven()) document.documentElement.classList.remove('ymp-tbl');
   }
