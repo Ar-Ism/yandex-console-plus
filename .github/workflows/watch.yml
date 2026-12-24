@@ -1,0 +1,79 @@
+# Сторож: раз в час смотрит, не обновил ли Яндекс консоль. Обновил: проверяет расширение на новой сборке с придуманными играми.
+# Что-то сломалось: запуск завершается ошибкой, и GitHub присылает письмо. Одна сборка проверяется один раз.
+name: Сторож
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['extension/**', 'check/**', '.github/workflows/watch.yml']
+permissions:
+  contents: read
+concurrency:
+  group: watch
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Номер сборки консоли
+        id: site
+        run: |
+          build=$(node check/run.mjs --build) || build=
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+      - name: Эту сборку уже проверяли?
+        id: seen
+        if: steps.site.outputs.build != '' && github.event_name == 'schedule'
+        uses: actions/cache/restore@v6
+        with:
+          path: .seen
+          key: console-${{ steps.site.outputs.build }}
+      - name: Проверить расширение
+        id: check
+        if: steps.site.outputs.build != '' && steps.seen.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p .seen && touch .seen/ok
+          code=0; node check/run.mjs || code=$?
+          # с первого раза могло не хватить связи
+          if [ "$code" != 0 ]; then sleep 20; code=0; node check/run.mjs || code=$?; fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+      - name: Запомнить сборку
+        if: steps.check.outputs.code == '0' || steps.check.outputs.code == '1'
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: .seen
+          key: console-${{ steps.site.outputs.build }}
+      - name: Снимки страниц
+        if: steps.check.outputs.code == '1'
+        uses: actions/upload-artifact@v7
+        with:
+          name: pages
+          path: dist/check
+      # проверить не вышло совсем: напоминаем не чаще раза в день
+      - name: Сегодня уже предупреждали?
+        id: told
+        if: steps.site.outputs.build == '' || steps.check.outputs.code == '2'
+        uses: actions/cache/restore@v6
+        with:
+          path: .seen
+          key: blind-${{ steps.site.outputs.day }}
+      - name: Запомнить предупреждение
+        if: (steps.site.outputs.build == '' || steps.check.outputs.code == '2') && steps.told.outputs.cache-hit != 'true'
+        run: mkdir -p .seen && touch .seen/ok
+      - name: Сохранить предупреждение
+        if: (steps.site.outputs.build == '' || steps.check.outputs.code == '2') && steps.told.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: .seen
+          key: blind-${{ steps.site.outputs.day }}
+      - name: Расширение сломалось на новой консоли
+        if: steps.check.outputs.code == '1'
+        run: echo "::error::Яндекс обновил консоль, и часть расширения с ней не работает. Что именно, написано в шаге «Проверить расширение»." && exit 1
+      - name: Проверить не получилось
+        if: (steps.site.outputs.build == '' || steps.check.outputs.code == '2') && steps.told.outputs.cache-hit != 'true'
+        run: echo "::error::Сторож не смог открыть консоль. Если это повторится завтра, надо посмотреть." && exit 1

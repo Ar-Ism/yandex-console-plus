@@ -158,7 +158,7 @@
   // до 30 красный: такие игры снимают с публикации (правило 2.13).
   const level = (n) => (n > 80 ? 'top' : n > 70 ? 'good' : n > 30 ? 'mid' : 'low');
   function ratings() {
-    document.querySelectorAll('.games-table .game-rating .g-label, [data-qa="panel-widget-rating"] .g-label').forEach((label) => {
+    document.querySelectorAll('.games-table :is(.game-rating, [data-ymp-col$="Rating"]) .g-label, [data-qa="panel-widget-rating"] .g-label').forEach((label) => {
       const n = parseFloat(label.textContent.replace(',', '.'));
       if (!Number.isFinite(n)) delete label.dataset.ympRate;
       else if (label.dataset.ympRate !== level(n)) label.dataset.ympRate = level(n);

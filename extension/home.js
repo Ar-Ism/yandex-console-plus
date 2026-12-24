@@ -306,24 +306,29 @@
 
   // ---------- настройки ----------
   function settings() {
-    const { st, set, seg, place } = kit, bar = document.querySelector('.topbar .header-actions'), body = document.body;
+    const { st, set } = kit, G = window.__ympGuard, body = document.body;
+    // без кнопки настроек расширение не выключить: если место в шапке не нашлось, она стоит в углу страницы
+    const bar = document.querySelector('.topbar .header-actions') || document.querySelector('.topbar') || (performance.now() > 6000 && document.querySelector('body.g-root main') ? body : null);
     if (!bar) { document.querySelector('.ymp-pop')?.remove(); return; }
     const dark = body.classList.contains('g-root_theme_dark');
     const me = bar.querySelector('[data-qa="account-menu"]'), own = me?.parentElement === bar;
-    let b = bar.querySelector('.ymp-gear');
+    let b = document.querySelector('.ymp-gear');
     if (!b) b = btn({ class: 'ymp ymp-icon ymp-gear', 'aria-label': 'Настройки', title: 'Настройки: тема, оформление, доход', 'data-k': 'gear', popovertarget: 'ymp-pop' }, NAV.icon(GEAR));
     // консоль дорисовывает кнопки позже нас, поэтому место проверяем каждый раз
     if (own ? b.nextElementSibling !== me : bar.lastElementChild !== b) { if (own) me.before(b); else bar.append(b); }
+    b.classList.toggle('ymp-corner', bar === body);
+    const fell = G.list();
+    b.toggleAttribute('data-ymp-fell', fell.length > 0);
     let pop = document.getElementById('ymp-pop');
     if (!pop) {
       pop = h('div', { class: 'ymp ymp-pop', id: 'ymp-pop', popover: 'auto', role: 'dialog', 'aria-label': 'Настройки' });
       pop.addEventListener('beforetoggle', () => {
         const r = document.querySelector('.ymp-gear')?.getBoundingClientRect();
-        if (r) { pop.style.top = r.bottom + 8 + 'px'; pop.style.right = Math.max(8, document.body.getBoundingClientRect().right - r.right) + 'px'; }
+        if (r) { pop.style.top = (r.bottom > innerHeight - 340 ? Math.max(8, r.top - 348) : r.bottom + 8) + 'px'; pop.style.right = Math.max(8, document.body.getBoundingClientRect().right - r.right) + 'px'; }
       });
       body.append(pop);
     }
-    const theme = st.theme || (dark ? 'dark' : 'light'), sig = [st.on, dark, theme, st.hide].join('|');
+    const theme = st.theme || (dark ? 'dark' : 'light'), sig = [st.on, dark, theme, st.hide, fell.join()].join('|');
     if (pop.dataset.sig === sig) return;
     pop.dataset.sig = sig;
     const group = (label, key, now, list, fn) => h('div', { class: 'ymp-set', role: 'group', 'aria-label': label }, h('span', { class: 'ymp-setname' }, label), h('div', { class: 'ymp-tiles' }, list.map(([v, name, pic]) =>
@@ -331,7 +336,8 @@
     pop.replaceChildren(
       group('Тема', 'th', theme, [['auto', 'Как в системе', mini('auto')], ['light', 'Светлая', mini('light')], ['dark', 'Тёмная', mini('dark')]], (v) => set({ theme: v })),
       group('Оформление', 'on', st.on, [[true, 'Новое', look(true, dark)], [false, 'Яндекс', look(false, dark)]], (v) => set({ on: v })),
-      group('Доход', 'hd', st.hide, [[false, 'Виден', sum(false)], [true, 'Скрыт', sum(true)]], (v) => set({ hide: v })));
+      group('Доход', 'hd', st.hide, [[false, 'Виден', sum(false)], [true, 'Скрыт', sum(true)]], (v) => set({ hide: v })),
+      fell.length ? h('div', { class: 'ymp-fell' }, h('b', {}, 'Яндекс обновил консоль'), h('span', { class: 'ymp-mut' }, 'Пока в его виде: ' + fell.join(', ')), btn({ 'data-k': 'refit', onclick: () => { G.forget(); kit.again(); } }, 'Проверить снова')) : '');
   }
   // Картинки вариантов: уменьшенная страница, чтобы выбор был понятен без чтения.
   const PAINT = { light: { bg: '#fbfbfb', top: '#ffffff', line: '#e2e2e2', card: '#e9e9e9', ink: '#b9b9b9', acc: '#3a74d0' }, dark: { bg: '#191919', top: '#242424', line: '#383838', card: '#333333', ink: '#6e6e6e', acc: '#6a98ee' } };
@@ -348,17 +354,29 @@
   };
   const sum = (off) => h('span', { class: 'ymp-sumpic' }, NAV.icon(off ? EYE_OFF : EYE), h('b', {}, (off ? MASK : '125') + NB + '₽'));
 
+  // Таблице игр даём те же настройки, но включённость у неё своя: её одну можно вернуть в вид Яндекса
+  const kits = new WeakMap();
+  function tableKit(k) {
+    if (!kits.has(k)) kits.set(k, Object.create(k, { st: { value: Object.create(k.st, { on: { get: () => k.st.on && window.__ympGuard.ok('table') } }) } }));
+    return kits.get(k);
+  }
   function sync(k) {
     kit = k; ({ h, btn } = k);
-    const { st } = k;
-    settings();
+    const { zone } = window.__ympGuard, tk = tableKit(k);
+    zone('настройки', settings);
+    const cells = zone('home', income);
+    zone('table', () => TABLE.sync(tk, { on: tk.st.on, idle: !['', 'wait'].includes(money.state) && !money.busy.size, ...(cells || {}) }));
+    if (cells && (k.st.months || TABLE.wants('week'))) days(k.st.months);
+  }
+  function income(able) {
+    const k = kit, { st } = k;
     // «Финансы»: та же кнопка рядом с общей суммой
     const label = document.querySelector('[data-qa="finance-income-summary"] > .g-flex'), had = document.querySelector('.ymp-fin-eye');
     if (!label || !st.on) had?.remove();
     else if (had?.dataset.sig !== String(st.hide) || had.parentElement !== label) { had?.remove(); const b = eye(); b.classList.add('ymp', 'ymp-fin-eye'); b.dataset.sig = String(st.hide); label.append(b); }
 
     const page = document.querySelector('main .games-page'), row = page?.querySelector('.games-filters')?.parentElement, old = document.querySelector('.ymp-money');
-    const on = !!(st.on && row && sess);
+    const on = !!(able && st.on && row && sess);
     if (on) fresh();
     const show = on && ['wait', 'ready', 'fail'].includes(money.state), got = show && money.state === 'ready';
     if (old && (!show || old.parentElement !== row)) old.remove();
@@ -369,9 +387,8 @@
     // график рисуем целиком, когда пришли все месяцы, чтобы кнопка под курсором не менялась на ходу
     if (show) k.place(row, '.ymp-money', [money.state, money.stuck, money.at, ...ps, s.wait, s.total, s.lost, st.hide, st.months, money.by.size >= money.list.length].join('|'), () => chip(ps, s), (n) => row.append(n));
     if (got && st.months) { document.querySelector('.ymp-year[data-bye]')?.remove(); const node = k.place(row.parentElement, '.ymp-year', [money.at, ...ps, money.by.size, sumOf(money.list.filter((p) => money.by.has(p))).total, st.hide, money.asking, money.days?.at, today()].join('|'), () => months(ps, s), (n) => row.after(n)); if (!year) NAV.grow(node); }
-    TABLE.sync(k, { on: st.on, idle: !['', 'wait'].includes(money.state) && !money.busy.size, ...(got ? cells(s) : {}) });
-    if (got && (st.months || TABLE.wants('week'))) days(st.months);
+    return got ? cells(s) : null;
   }
 
-  Object.defineProperty(window, '__ympHome', { value: { sync, seen, earn, earning }, configurable: true });
+  Object.defineProperty(window, '__ympHome', { value: { sync, seen, earn, earning, tableKit }, configurable: true });
 })();

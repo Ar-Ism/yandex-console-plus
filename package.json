@@ -4,7 +4,8 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "build": "node scripts/build.mjs"
+    "build": "node scripts/build.mjs",
+    "check": "node check/run.mjs"
   },
   "config": {
     "repo": "Ar-Ism/yandex-console-plus"

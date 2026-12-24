@@ -242,9 +242,13 @@
   function hookOf() {      // состояние самой страницы «Игры»: { pageNumber, pageSize, filter, q }
     const main = document.querySelector('main'), key = main && Object.keys(main).find((k) => k.startsWith('__reactFiber$')), todo = key ? [main[key].child] : [];
     for (let n = 0; todo.length && n < 5000; n++) {
-      const f = todo.pop(), s = f?.memoizedState?.queue?.lastRenderedState;
+      const f = todo.pop();
       if (!f) continue;
-      if (s && typeof s === 'object' && 'pageNumber' in s && 'pageSize' in s && 'filter' in s) return f.memoizedState.queue;
+      // каким по счёту оно лежит, Яндекс уже менял: смотрим первые несколько
+      for (let x = typeof f.type === 'function' ? f.memoizedState : null, i = 0; x && i < 12; x = x.next, i++) {
+        const s = x.queue?.dispatch && x.queue.lastRenderedState;
+        if (s && typeof s === 'object' && 'pageNumber' in s && 'pageSize' in s && 'filter' in s) return x.queue;
+      }
       todo.push(f.sibling, f.child);
     }
     return null;
@@ -278,6 +282,8 @@
   function where() {
     if (seat?.bar !== aimed || !seat.hook) seat = { bar: aimed, hook: hookOf() };
     const s = seat.hook?.lastRenderedState;
+    // сортировка Яндекса, оставшаяся с его вида: управляем порядком сами, поэтому снимаем её
+    if (s?.sort && !blocked && kit.st.on) seat.hook.dispatch({ ...s, sort: undefined, pageNumber: 0 });
     if (s && s.filter !== 'default') pos = { f: s.filter || '', q: s.q || '', no: s.pageNumber, size: s.pageSize };
   }
   function remember() {
@@ -326,7 +332,7 @@
     for (let f = key && node[key]; f; f = f.return) {
       const c = f.memoizedProps?.client;
       if (typeof c?.refetchQueries !== 'function') continue;
-      const predicate = (x) => Array.isArray(x.queryKey) && x.queryKey[x.queryKey.length - 1] === 'games';
+      const predicate = (x) => Array.isArray(x.queryKey) && x.queryKey[x.queryKey.length - 1] === 'games' && !x.queryKey.includes('table-controls');
       hold();
       c.removeQueries({ predicate, type: 'inactive' }); c.refetchQueries({ predicate, type: 'active' });
       return true;
@@ -435,7 +441,19 @@
   // ---------- таблица ----------
   const ARROW = 'M8 3v10M4.5 9.5 8 13l3.5-3.5', SLIDERS = 'M2 4.5h6.5M12.5 4.5H14M2 11.5h1.5M7.5 11.5H14M10.5 6.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM5.5 13.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z', TICK = 'M3.5 8.5 6.5 11.5 12.5 5';
   const idOf = (tr) => tr.querySelector('.game-open')?.getAttribute('href')?.match(/games\/(\d+)/)?.[1];
-  const native = (tr, id) => tr.querySelector(`:scope > [class*="_id_${id}"]`);
+  // Родные столбцы. Яндекс уже переименовывал их (ruCisRating стал ruCis), поэтому узнаём по имени или по заголовку,
+  // помним, какой он по счёту, и метим ячейки сами: дальше все ищут только нашу метку.
+  const THEIRS = ['ruCisRating', 'worldRating', 'status'], KNOW = [[/_id_ruCis/, /РФ|СНГ|\bCIS\b/], [/_id_world/, /в мире|world/i], [/_id_status/, /^(статус|status)/i]];
+  const plainCells = (tr) => [...tr.children].filter((n) => !n.classList.contains('ymp-gcell'));
+  let spot = {}, wideOf = 0;
+  function learnCols(tr) {
+    const all = plainCells(tr), mid = all.slice(1, -1);
+    spot = {}; wideOf = all.length;
+    for (const by of [(th, i) => KNOW[i][0].test(th.className), (th, i) => KNOW[i][1].test((th.ympName || th.textContent).trim())])
+      THEIRS.forEach((id, i) => { if (!(id in spot)) { const at = mid.findIndex((th, n) => !Object.values(spot).includes(n + 1) && by(th, i)); if (at >= 0) spot[id] = at + 1; } });
+  }
+  const native = (tr, id) => { if (!(id in spot)) return null; const all = plainCells(tr); return all.length === wideOf ? all[spot[id]] : null; };
+  const label = (tr) => { for (const id of Object.keys(spot)) { const n = native(tr, id); if (n && n.dataset.ympCol !== id) n.dataset.ympCol = id; } };
   const day = (v) => { const y = v.slice(0, 4) === String(new Date().getFullYear()); return new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', ...(y ? {} : { year: 'numeric' }), timeZone: 'UTC' }).format(new Date(v)).replace(/\sг\.$/, ''); };
   function sorter(id, name) {
     const s = order(), on = s?.by === id, turn = up(id), step = !on ? 0 : s.dir === turn ? 1 : 2, hint = [...(HINT[id] || ['Сначала больше', 'Сначала меньше']), 'Порядок Яндекса'][step];
@@ -451,11 +469,14 @@
     if (!t) return;
     if (on && /РФ/.test(t.data)) { th.ympName = t.data; t.data = COLS.ruCisRating; } else if (!on && th.ympName) { t.data = th.ympName; delete th.ympName; }
   }
+  // У Яндекса своя сортировка по рейтингу, но она знает только два столбца. Пока работает наша, его кнопка не мешает ни мыши, ни клавиатуре.
+  const quiet = (th, on) => { const b = th.querySelector('[role=button]:not(.ymp)'), v = on ? -1 : 0; if (b && b.tabIndex !== v) b.tabIndex = v; };
   function head(tr, cols) {
     const one = (th, id, name) => {
       const old = th.querySelector(':scope > .ymp-sort'), b = blocked ? null : sorter(id, name), s = order();
       if (old?.dataset.sig !== b?.dataset.sig) { old?.remove(); if (b) th.append(b); }
-      if (s?.by === id) th.setAttribute('aria-sort', s.dir > 0 ? 'ascending' : 'descending'); else th.removeAttribute('aria-sort');
+      quiet(th, !!b);
+      if (s?.by === id) th.setAttribute('aria-sort', s.dir > 0 ? 'ascending' : 'descending'); else if (b) th.removeAttribute('aria-sort');
     };
     if (tr.firstElementChild) one(tr.firstElementChild, 'name', 'Игра');
     for (const id of cols) { const th = tr.querySelector(`:scope > .ymp-c-${id}`) || native(tr, id); if (th) one(th, id, COLS[id]); }
@@ -509,7 +530,7 @@
     }
   }
   // Статусы значками, чтобы игра занимала одну строку. Сами плашки родные: текст остаётся в них и виден по наведению, незнакомый статус показываем словами.
-  const STATE = [['away', /снят|unpublish|withdrawn/i], ['fix', /исправл/i], ['no', /отклон|отказ|reject|declin/i], ['wait', /провер|модерац|review|moderat|check/i], ['draft', /чернов|draft/i], ['live', /опублик|publish/i]];
+  const STATE = [['away', /снят|архив|unpublish|withdrawn|archiv/i], ['fix', /исправл/i], ['no', /отклон|отказ|reject|declin/i], ['wait', /провер|модерац|review|moderat|check/i], ['draft', /чернов|draft/i], ['live', /опублик|publish/i]];
   // Места хватает: статус словами. Ширину берём по самой длинной подписи среди всех игр, чтобы вид не менялся от страницы к странице.
   const LONG = (r) => (r.statuses || []).reduce((a, x) => a + x.label.length * 8 + 24, 0);
   // Заголовки тоже: если всем столбцам хватает места на одну строку, даём каждому столько, сколько нужно его названию.
@@ -525,7 +546,7 @@
     table.ympWas = w;
   }
   function badge(tr) {
-    for (const n of tr.querySelectorAll('.game-status-label')) {
+    for (const n of tr.querySelectorAll('.game-status-label, [data-ymp-col="status"] .g-label')) {
       const text = n.textContent.trim(), k = !wordy && STATE.find((x) => x[1].test(text))?.[0];
       if (!k) { if (n.dataset.ympSt) { delete n.dataset.ympSt; n.removeAttribute('title'); } } else { if (n.dataset.ympSt !== k) n.dataset.ympSt = k; if (n.title !== text) n.title = text; }
     }
@@ -596,7 +617,7 @@
     });
   }
   // Включили или выключили столбец: остальные плавно разъезжаются, новый проявляется
-  const place = (td, i, all) => td.dataset.c || td.className.match(/_id_(\w+Rating|status)\b/)?.[1] || (!i ? 'name' : i === all.length - 1 ? 'menu' : '');
+  const place = (td, i, all) => td.dataset.c || td.dataset.ympCol || (!i ? 'name' : i === all.length - 1 ? 'menu' : '');
   const spots = (tr) => new Map([...tr.children].map((td, i, all) => [place(td, i, all), td]).filter(([k, td]) => k && td.getClientRects().length));
   function part(tr, trs, change) {
     const was = new Map([...spots(tr)].map(([k, th]) => [k, th.getBoundingClientRect().left]));
@@ -615,7 +636,7 @@
     if (!root || !c.on || !sess) {
       drop();
       root?.querySelectorAll('.ymp-gcell, .ymp-sort, .ymp-cfg, .ymp-only, .ymp-view, .ymp-news').forEach((n) => n.remove());
-      root?.querySelector('.games-table')?.removeAttribute('data-ymp-dense'); shorten(table?.querySelector('thead > tr'), false);
+      root?.querySelector('.games-table')?.removeAttribute('data-ymp-dense'); shorten(table?.querySelector('thead > tr'), false); table?.querySelectorAll('thead th').forEach((th) => quiet(th, false));
       root?.querySelectorAll('[data-ymp-st]').forEach((n) => { delete n.dataset.ympSt; n.removeAttribute('title'); });
       root?.querySelectorAll('.games-filters [data-ymp-off]').forEach((n) => n.removeAttribute('data-ymp-off'));
       root?.querySelector('.games-filters')?.removeAttribute('data-ymp-mix');
@@ -625,7 +646,7 @@
       for (const id of Object.keys(COLS)) html.classList.remove('ymp-no-' + id);
       // вид Яндекса: если показана собранная нами страница, просим консоль вернуть свою
       const now = root && !c.on ? [...root.querySelectorAll('.games-table tbody > tr')].map(idOf).filter(Boolean).join() : '';
-      if (!now) asked = ''; else if (pages.get(now)?.made && asked !== 'off' + now) { asked = 'off' + now; refetch(); }
+      if (!now) asked = ''; else if (!window.__ympGuard.trying && pages.get(now)?.made && asked !== 'off' + now) { asked = 'off' + now; refetch(); }
       return;
     }
     const trs = [...(table?.querySelectorAll('tbody > tr') || [])], ids = trs.map(idOf), real = ids.filter(Boolean), at = pages.get(real.join()), all = (at && lists.get(at.key)?.ids) || (real.length ? real : before);
@@ -634,16 +655,21 @@
     if (mix && !cats?.by) sorted();
     const chosen = [...must].join() + '/' + (mix ? mix.join() + !!cats?.by : '');
     any = must.size > 0 || all.some((id) => kinds(id).length);
-    const cols = Object.keys(COLS).filter(shown);
+    const tr = table?.querySelector('thead > tr');
+    if (tr) { learnCols(tr); [tr, ...trs].forEach(label); }
+    const cols = Object.keys(COLS).filter((k) => shown(k) && (!tr || !THEIRS.includes(k) || native(tr, k)));
     measureWords(table, cols);
-    const look = cols.join() + (wordy ? '+' : '') + (single ? '1' : ''), tr = table?.querySelector('thead > tr'), lay = () => {
+    const look = cols.join() + (wordy ? '+' : '') + (single ? '1' : ''), lay = () => {
       for (const id of Object.keys(COLS)) html.classList.toggle('ymp-no-' + id, !shown(id));
       // включено много столбцов: отступы меньше, а название игры не сжимаем
       const dense = cols.length > 10;
       table?.toggleAttribute('data-ymp-dense', dense);
-      html.style.setProperty('--ymp-gt', [dense ? 'minmax(196px, 3fr)' : 'minmax(136px, 3fr)', ...cols.map((id) => (id === 'status' && wordy ? `minmax(${wordy}px, .9fr)` : single ? WIDE[id].replace(/\d+/, title1(id)) : dense ? WIDE[id].replace(/\d+/, (n) => n - 8) : WIDE[id])), '52px'].join(' '));
       shorten(tr, true);
       if (tr) { fill(tr, cols, 'th'); if (real.length) head(tr, cols); }
+      // ширину раздаём по тем столбцам, что есть на самом деле: незнакомый столбец Яндекса получает своё место, а не сдвигает остальные
+      const wide = (id) => (id === 'status' && wordy ? `minmax(${wordy}px, .9fr)` : single ? WIDE[id].replace(/\d+/, title1(id)) : dense ? WIDE[id].replace(/\d+/, (n) => n - 8) : WIDE[id]);
+      const mid = tr ? [...tr.children].slice(1, -1).map((th) => th.dataset.c || THEIRS.find((k) => native(tr, k) === th) || '').filter((k) => !k || cols.includes(k)) : cols;
+      html.style.setProperty('--ymp-gt', [dense ? 'minmax(196px, 3fr)' : 'minmax(136px, 3fr)', ...mid.map((k) => (k ? wide(k) : 'minmax(84px, 1fr)')), '52px'].join(' '));
       trs.forEach((r) => { fill(r, cols, 'td'); badge(r); });
     };
     const cap = tr?.getBoundingClientRect().height;
@@ -789,14 +815,14 @@
     if (!n.ympTap) { n.ympTap = true; n.addEventListener('toggle', (e) => { if (e.newState === 'open') { news.read = Date.now(); news.open = true; save(); } else if (n.isConnected) kit.again(); }); }
   }
   // Кнопка в начале строки, левее статусов. В меню, как в фильтрах магазинов: ничего не отмечено — видно всё, отмечено — видно только отмеченное.
-  // Общая строка статусов остаётся простым переключателем, редкий «Сняты с публикации» живёт только в меню.
+  // Общая строка статусов остаётся простым переключателем, редкий «Архив» (раньше «Сняты с публикации») живёт только в меню.
   const FUNNEL = 'M2.5 3.5h11L9.4 8.4v4.1l-2.8 1.3V8.4Z';
   let usual = 'published';          // последний обычный статус: к нему возвращает сброс
   function filter(root, all) {
     const bar = root.querySelector('.games-filters'), row = bar?.parentElement;
     if (!row) { document.getElementById('ymp-only')?.remove(); return; }
     const segs = [...bar.querySelectorAll('input[type=radio]')].map((el) => ({ el, v: el.value, box: el.closest('label'), name: el.closest('label')?.textContent.trim() || '' }));
-    const one = segs.filter((x) => x.v), gone = one.find((x) => /снят|unpublish|withdrawn/i.test(x.name)), cur = segs.find((x) => x.el.checked)?.v ?? '', away = !!gone && cur === gone.v;
+    const one = segs.filter((x) => x.v), gone = one.find((x) => /снят|архив|unpublish|withdrawn|archiv/i.test(x.name)), cur = segs.find((x) => x.el.checked)?.v ?? '', away = !!gone && cur === gone.v;
     const broken = [...rows.keys()].filter(needs).length;
     const lately = Date.now() - told.at < 6e5; if (one.length) { if (!lately || mix) everyone(); one.splice(gone ? one.indexOf(gone) : one.length, 0, { v: FIX, name: 'Нужны исправления' }); }
     if (one.length) stat = { all: one.map((x) => x.v), away: gone?.v ?? null };      // пока список грузится, кнопок ещё нет: помним прежние

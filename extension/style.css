@@ -179,27 +179,28 @@ button.ymp:focus-visible, .ymp button:focus-visible, .ymp svg:focus-visible { ou
 .ymp-shell .games-page > :has(> .games-search ~ .games-filters) > .games-filters { flex: none; }
 @media (max-width: 960px) { .ymp-year { grid-template-columns: auto minmax(0, 1fr); } .ymp-year :is(.ymp-msum, .ymp-months) { grid-column: 1 / -1; } }
 /* шапка низкая, выше она становится, только когда заголовкам нужны две или три строки; высота строк одна при любом наборе столбцов */
-.ymp-shell .games-table thead tr { min-height: 40px; }
-.ymp-shell .games-table tbody tr:has(.game-open) { height: 66px; }
-.ymp-shell .games-table th { padding-block: 8px; line-height: 16px; }
-.ymp-shell .games-table tbody td { padding-block: 4px; }
-.ymp-shell .games-table .game-title :is(a, a *) { line-height: 19px !important; }
+.ymp-tbl .games-table thead tr { min-height: 40px; }
+.ymp-tbl .games-table tbody tr:has(.game-open) { height: 66px; }
+.ymp-tbl .games-table th { padding-block: 8px; line-height: 16px; }
+.ymp-tbl .games-table tbody td { padding-block: 4px; }
+.ymp-tbl .games-table .game-title :is(a, a *) { line-height: 19px !important; }
 td.ymp-gcell { line-height: 20px; }
 td.ymp-gcell { font-size: 15px; font-weight: inherit; font-variant-numeric: tabular-nums; }
 td.ymp-gcell:is(.ymp-c-upd, .ymp-c-add), .ymp-c-week .ymp-d { font-size: 14px; white-space: nowrap; }
 .ymp .ymp-inc-v { font-weight: 500; white-space: nowrap; }
-.ymp-shell .games-table[data-ymp-dense] :is(td, th):not(:first-child, :last-child) { padding-inline: 8px; }
+.ymp-tbl .games-table[data-ymp-dense] :is(td, th):not(:first-child, :last-child) { padding-inline: 8px; }
 
 /* ---------- список игр: заголовки сортируют, справа выбор столбцов, рядом с поиском фильтр ---------- */
 /* нажимается весь заголовок, стрелка видна у включённого и под курсором; место под неё есть всегда */
 button.ymp.ymp-sort { flex: none; display: grid; place-items: center; width: 14px; height: 14px; }
+.games-table th:has(> .ymp-sort) [class*="sort-indicator"] { display: none; }
 .ymp-sort::before { content: ""; position: absolute; inset: 0; border-radius: 8px; }
 .ymp-sort svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: 0; transition: opacity .15s, transform .2s; }
 th:hover > .ymp-sort svg, .ymp-sort:focus-visible svg { opacity: .5; }
 .ymp-sort[data-dir] svg { opacity: 1; }
 .ymp-sort[data-dir=up] svg { transform: rotate(180deg); }
-.ymp-shell .games-table th:has(> .ymp-sort) { transition: color .15s; }
-.ymp-shell .games-table th:is(:hover, [aria-sort]):has(> .ymp-sort) { color: var(--g-color-text-primary); }
+.ymp-tbl .games-table th:has(> .ymp-sort) { transition: color .15s; }
+.ymp-tbl .games-table th:is(:hover, [aria-sort]):has(> .ymp-sort) { color: var(--g-color-text-primary); }
 button.ymp-only.ymp { flex: none; display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px 0 9px; border-radius: 6px; background: var(--pe-ctl); color: var(--pe-text); font-size: 15px; font-variant-numeric: tabular-nums; }
 button.ymp-only.ymp:hover { background: var(--pe-fill-hover); color: var(--g-color-text-primary); }
 button.ymp-only.ymp[aria-pressed=true] { background: var(--pe-pick); -webkit-text-stroke: .35px currentColor; }
@@ -278,7 +279,7 @@ html:has(#ymp-pop:popover-open) button[popovertarget=ymp-pop] { background: var(
 .ymp-nbadge + .ymp-new { margin-left: 0; }
 
 /* статус игры значком, цвет плашки родной */
-.ymp-shell .games-table .gt-table__cell_id_status .g-flex:has(> .g-flex > [data-ymp-st]) { flex-flow: row wrap !important; }
+.ymp-tbl .games-table .gt-table__cell_id_status .g-flex:has(> .g-flex > [data-ymp-st]) { flex-flow: row wrap !important; }
 .ymp-shell .game-status-label[data-ymp-st], .ymp-shell .game-status-label[data-ymp-st] * { font-size: 0 !important; }
 .ymp-shell .game-status-label[data-ymp-st] { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 8px; box-sizing: border-box; }
 .ymp-shell .game-status-label[data-ymp-st] > * { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
@@ -328,7 +329,7 @@ button.ymp-news.ymp:hover { background: var(--pe-fill-hover); color: var(--g-col
 .ymp-live [data-qa=game-metrics] { gap: 4px !important; }
 .ymp-live [data-qa=game-metrics] > section, .ymp-live [data-qa=game-metrics] > span { display: none !important; }
 .ymp-live [data-qa=metrics-date-range] ~ button { display: none !important; }
-.ymp-live .ymp-bar-wrap { position: sticky; top: 48px; z-index: 20; padding: 14px 0; background: var(--pe-base); }
+.ymp-live .ymp-bar-wrap { position: sticky; top: var(--gn-top-alert-height, 48px); z-index: 20; padding: 14px 0; background: var(--pe-base); }
 .ymp-live:not(.ymp-custom) [data-qa=metrics-date-range] .g-button__text { font-size: 0; }
 .ymp-live:not(.ymp-custom) [data-qa=metrics-date-range] .g-button__text::before { content: "Свой период"; font-size: 13px; }
 .ymp-shell.ymp-custom main [data-qa=metrics-date-range]:not(.g-button_disabled) { --g-button-background-color: var(--pe-tint); --g-button-background-color-hover: var(--pe-tint); --g-button-text-color: var(--pe-accent-text); --g-button-text-color-hover: var(--pe-accent-text); }
@@ -496,3 +497,11 @@ dialog.ymp-zoom::backdrop { background: #00000073; }
 
 /* ---------- логотип под выбранную тему ---------- */
 body[data-ymp-theme=dark] .brand-logo { content: url(https://yastatic.net/s3/games-static/logo/console_ru_white.png); }
+
+/* часть консоли временно в виде Яндекса: точка у шестерёнки, подробности в настройках */
+.ymp-gear { position: relative; }
+.ymp-gear[data-ymp-fell]::after { content: ""; position: absolute; top: 3px; right: 3px; width: 6px; height: 6px; border-radius: 50%; background: var(--pe-star); }
+button.ymp.ymp-gear.ymp-corner { position: fixed; right: 16px; bottom: 16px; z-index: 50; width: 36px; height: 36px; background: var(--pe-ctl); }
+.ymp-fell { margin-top: 16px; display: grid; gap: 4px; max-width: 312px; font-size: 13px; line-height: 18px; }
+.ymp-fell button { justify-self: start; margin-top: 4px; height: 28px; padding: 0 12px; border-radius: 6px; background: var(--pe-fill); color: var(--pe-text); font-size: 13px; }
+.ymp-fell button:hover { background: var(--pe-fill-hover); }

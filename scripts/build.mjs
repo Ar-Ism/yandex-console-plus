@@ -10,6 +10,8 @@ const src = path.join(root, 'extension'), out = path.join(root, 'dist');
 const read = (f) => fs.readFileSync(path.join(src, f), 'utf8').replace(/\r\n/g, '\n');
 const manifest = JSON.parse(read('manifest.json'));
 const [page] = manifest.content_scripts;
+// страж помнит, что сломалось, только для своей версии: номер в нём должен совпадать
+if (!read('guard.js').includes(`VERSION = '${manifest.version}'`)) throw new Error('номер версии в guard.js не совпадает с manifest.json');
 // адрес репозитория: в GitHub Actions известен сам, на своём компьютере берётся из package.json
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 const repo = process.env.GITHUB_REPOSITORY || pkg.config?.repo || '';
@@ -62,4 +64,4 @@ function zip() {
 
 fs.mkdirSync(out, { recursive: true });
 userscript(); zip();
-for (const f of fs.readdirSync(out)) console.log(f, Math.round(fs.statSync(path.join(out, f)).size / 1024) + ' КБ');
+for (const f of fs.readdirSync(out).filter((x) => /\.(js|zip)$/.test(x))) console.log(f, Math.round(fs.statSync(path.join(out, f)).size / 1024) + ' КБ');

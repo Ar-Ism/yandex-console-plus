@@ -28,24 +28,24 @@ body.g-root_theme_dark {
 
 /* ---------- шапка: одна на всю консоль ---------- */
 /* высоту шапки консоль держит в --gn-top-alert-height: от неё считаются отступы меню и страниц */
-.ymp-shell body { --gn-top-alert-height: 48px !important; }
-.ymp-shell .gn-top-alert__wrapper { background-color: var(--pe-top) !important; border-color: transparent !important; box-shadow: none !important; }
-.ymp-shell .gn-top-alert__wrapper::after, .ymp-shell .topbar::after { display: none; }
-.ymp-shell .topbar { position: relative; height: 48px; min-height: 48px; box-sizing: border-box; padding: 0 20px 0 24px; gap: 4px; background-color: var(--pe-top) !important; border-bottom: 1px solid var(--pe-line) !important; box-shadow: none !important; }
-.ymp-shell .topbar .header-brand { flex: none; width: max-content; min-width: 0; margin-right: 20px; }
-.ymp-shell .topbar .brand-logo { display: block; width: auto; height: 22px; }
-.ymp-shell .topbar .g-button { --g-button-text-color: var(--pe-sub); --g-button-text-color-hover: var(--pe-text); --g-button-background-color: transparent; --g-button-background-color-hover: var(--pe-hover); --g-button-height: 28px; --g-button-border-radius: 7px; --g-button-padding: 10px; font-size: 13px; }
-.ymp-shell .topbar nav.g-flex { gap: 2px !important; }
+.ymp-top body { --gn-top-alert-height: 48px !important; }
+.ymp-top .gn-top-alert__wrapper { background-color: var(--pe-top) !important; border-color: transparent !important; box-shadow: none !important; }
+.ymp-top .gn-top-alert__wrapper::after, .ymp-top .topbar::after { display: none; }
+.ymp-top .topbar { position: relative; height: 48px; min-height: 48px; box-sizing: border-box; padding: 0 20px 0 24px; gap: 4px; background-color: var(--pe-top) !important; border-bottom: 1px solid var(--pe-line) !important; box-shadow: none !important; }
+.ymp-top .topbar .header-brand { flex: none; width: max-content; min-width: 0; margin-right: 20px; }
+.ymp-top .topbar .brand-logo { display: block; width: auto; height: 22px; }
+.ymp-top .topbar .g-button { --g-button-text-color: var(--pe-sub); --g-button-text-color-hover: var(--pe-text); --g-button-background-color: transparent; --g-button-background-color-hover: var(--pe-hover); --g-button-height: 28px; --g-button-border-radius: 7px; --g-button-padding: 10px; font-size: 13px; }
+.ymp-top .topbar nav.g-flex { gap: 2px !important; }
 /* разделы консоли по центру шапки, пока там хватает места */
-.ymp-shell .topbar nav .g-button { --g-button-height: 32px; --g-button-padding: 16px; --g-button-border-radius: 8px; font-size: 14px; }
-@media (min-width: 1100px) { .ymp-shell .topbar nav:has([data-qa="nav-games"]) { position: absolute; left: 50%; transform: translateX(-50%); } .ymp-shell .topbar .header-context { margin-left: auto; } }
-.ymp-shell .topbar .g-button[aria-current] { --g-button-text-color: var(--pe-text); --g-button-text-color-hover: var(--pe-text); --g-button-background-color: var(--pe-active); --g-button-background-color-hover: var(--pe-active); font-weight: 500; }
-.ymp-shell .topbar .g-select-control { border-radius: 7px; }
-.ymp-shell .topbar .g-select-control:hover { background-color: var(--pe-hover); }
-.ymp-shell .topbar .g-select-control__button::before { border-color: transparent; }
-.ymp-shell .topbar .g-select-control__option-text { font-size: 13px; font-weight: 500; }
-.ymp-shell .topbar .header-actions { gap: 6px !important; }
-.ymp-shell .topbar .UserID-Wrapper { --user-id-size: 26px !important; }
+.ymp-top .topbar nav .g-button { --g-button-height: 32px; --g-button-padding: 16px; --g-button-border-radius: 8px; font-size: 14px; }
+@media (min-width: 1100px) { .ymp-top .topbar nav:has([data-qa="nav-games"]) { position: absolute; left: 50%; transform: translateX(-50%); } .ymp-top .topbar .header-context { margin-left: auto; } }
+.ymp-top .topbar .g-button[aria-current] { --g-button-text-color: var(--pe-text); --g-button-text-color-hover: var(--pe-text); --g-button-background-color: var(--pe-active); --g-button-background-color-hover: var(--pe-active); font-weight: 500; }
+.ymp-top .topbar .g-select-control { border-radius: 7px; }
+.ymp-top .topbar .g-select-control:hover { background-color: var(--pe-hover); }
+.ymp-top .topbar .g-select-control__button::before { border-color: transparent; }
+.ymp-top .topbar .g-select-control__option-text { font-size: 13px; font-weight: 500; }
+.ymp-top .topbar .header-actions { gap: 6px !important; }
+.ymp-top .topbar .UserID-Wrapper { --user-id-size: 26px !important; }
 
 /* ---------- меню игры: один цвет со страницей ---------- */
 .ymp-shell .game-desktop-menu, .ymp-shell .game-desktop-menu [class*="gn-aside-header__aside"],
@@ -94,16 +94,16 @@ body.g-root_theme_dark {
 .ymp-shell main .g-segmented-radio-group[data-ymp-jump]::before { transition: opacity .15s; }
 /* сколько игр: у каждого статуса число на своей плашке, шрифтом самой кнопки. Ширина плашки (--ymp-plate) зависит только от того, сколько в числе цифр,
    и место под неё есть, даже пока число не загрузилось: при переключении ничего не сдвигается */
-.ymp-shell main :is(.games-filters .g-segmented-radio-group__option, .ymp-only) { --ymp-plate: 24px; }
-.ymp-shell main :is(.games-filters .g-segmented-radio-group__option, .ymp-only)[data-ymp-d="1"] { --ymp-plate: 18px; }
-.ymp-shell main :is(.games-filters .g-segmented-radio-group__option, .ymp-only)[data-ymp-d="3"] { --ymp-plate: 31px; }
-.ymp-shell main .games-filters .g-segmented-radio-group__option-text { margin-inline: 9px calc(14px + var(--ymp-plate)); }
-.ymp-shell main .games-filters .g-segmented-radio-group__option::before, .ymp-shell main .ymp-only::after { display: block; content: attr(data-ymp-n); position: absolute; inset: 5px 9px auto auto; box-sizing: border-box; width: var(--ymp-plate); height: 18px; border-radius: 5px; background: color-mix(in srgb, var(--pe-text) 6%, transparent); color: var(--pe-text); font-size: 13px; line-height: 20px; font-weight: 400; text-align: center; font-variant-numeric: tabular-nums; pointer-events: none; transition: background-color .15s, opacity .15s; }
-.ymp-shell main .games-filters .g-segmented-radio-group__option:is(:not([data-ymp-n]), [data-ymp-n=""])::before, .ymp-shell main .ymp-only:not([data-ymp-dot="1"])::after { opacity: 0; }
-.ymp-shell main .games-filters:not([data-ymp-mix]) .g-segmented-radio-group__option_checked::before, .ymp-shell main .ymp-only::after { background: color-mix(in srgb, var(--pe-text) 13%, transparent); }
-.ymp-shell main button.ymp-only.ymp { position: relative; padding: 0 calc(11.5px + var(--ymp-plate) / 2); transition: padding .22s cubic-bezier(.2, 0, 0, 1), background-color .15s, color .15s; }
-.ymp-shell main button.ymp-only.ymp[data-ymp-dot="1"] { padding: 0 calc(14px + var(--ymp-plate)) 0 9px; }
-@media (prefers-reduced-motion: reduce) { .ymp-shell main .g-segmented-radio-group[data-ymp-pill]::before, .ymp-shell main button.ymp-only.ymp { transition: none; } }
+.ymp-tbl main :is(.games-filters .g-segmented-radio-group__option, .ymp-only) { --ymp-plate: 24px; }
+.ymp-tbl main :is(.games-filters .g-segmented-radio-group__option, .ymp-only)[data-ymp-d="1"] { --ymp-plate: 18px; }
+.ymp-tbl main :is(.games-filters .g-segmented-radio-group__option, .ymp-only)[data-ymp-d="3"] { --ymp-plate: 31px; }
+.ymp-tbl main .games-filters .g-segmented-radio-group__option-text { margin-inline: 9px calc(14px + var(--ymp-plate)); }
+.ymp-tbl main .games-filters .g-segmented-radio-group__option::before, .ymp-tbl main .ymp-only::after { display: block; content: attr(data-ymp-n); position: absolute; inset: 5px 9px auto auto; box-sizing: border-box; width: var(--ymp-plate); height: 18px; border-radius: 5px; background: color-mix(in srgb, var(--pe-text) 6%, transparent); color: var(--pe-text); font-size: 13px; line-height: 20px; font-weight: 400; text-align: center; font-variant-numeric: tabular-nums; pointer-events: none; transition: background-color .15s, opacity .15s; }
+.ymp-tbl main .games-filters .g-segmented-radio-group__option:is(:not([data-ymp-n]), [data-ymp-n=""])::before, .ymp-tbl main .ymp-only:not([data-ymp-dot="1"])::after { opacity: 0; }
+.ymp-tbl main .games-filters:not([data-ymp-mix]) .g-segmented-radio-group__option_checked::before, .ymp-tbl main .ymp-only::after { background: color-mix(in srgb, var(--pe-text) 13%, transparent); }
+.ymp-tbl main button.ymp-only.ymp { position: relative; padding: 0 calc(11.5px + var(--ymp-plate) / 2); transition: padding .22s cubic-bezier(.2, 0, 0, 1), background-color .15s, color .15s; }
+.ymp-tbl main button.ymp-only.ymp[data-ymp-dot="1"] { padding: 0 calc(14px + var(--ymp-plate)) 0 9px; }
+@media (prefers-reduced-motion: reduce) { .ymp-tbl main .g-segmented-radio-group[data-ymp-pill]::before, .ymp-tbl main button.ymp-only.ymp { transition: none; } }
 /* выбранное чуть жирнее обводкой букв, а не начертанием: ширина та же, соседи не сдвигаются */
 .ymp-shell main :is(.g-segmented-radio-group__option_checked, .g-segmented-radio-group__option_checked .g-segmented-radio-group__option-text) { color: var(--pe-text) !important; }
 .ymp-shell main .g-segmented-radio-group__option_checked { -webkit-text-stroke: .35px currentColor; }
@@ -201,77 +201,77 @@ body.g-root_theme_dark {
 .ymp-dist b { font-weight: 500; text-align: right; }
 
 /* ---------- опубликованная версия ---------- */
-.ymp-shell main .published-page { display: grid !important; grid-template-columns: minmax(0, 1fr) 420px; grid-template-rows: auto auto auto 1fr; gap: 16px !important; align-items: start; }
-.ymp-shell main .published-page > * { grid-column: 1 / -1; }
-.ymp-shell main .published-page > [data-qa="published-summary"] { margin: -12px 0 4px; }
-.ymp-shell main .published-page > [data-qa="published-section-general"] { grid-column: 1; grid-row: 3 / span 2; height: 100%; }
-.ymp-shell main .published-page > :is([data-qa="published-section-features"], [data-qa="published-build"]) { grid-column: 2; height: 100%; }
-.ymp-shell main .published-page :is(h2, h3) { margin: 0; padding: 0; }
-.ymp-shell main .published-fields { gap: 0 !important; margin: 0; }
-.ymp-shell main .published-field { grid-template-columns: 170px minmax(0, 1fr); gap: 20px !important; padding: 8px 0; }
-.ymp-shell main .published-value { max-width: 70ch; }
-.ymp-shell main [data-qa="published-build"] { gap: 0 !important; }
-.ymp-shell main [data-qa="published-build"] > h2 { margin-bottom: 12px; }
-.ymp-shell main [data-qa="published-build"] .published-field { grid-template-columns: 120px minmax(0, 1fr); gap: 16px !important; }
-.ymp-shell main [data-qa="published-build"] .published-field .g-flex { flex-wrap: wrap; }
-.ymp-shell main [data-qa="published-section-features"] .published-field { grid-template-columns: minmax(0, 1fr) auto; }
-.ymp-shell main [data-qa="published-localization"] { display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 56px !important; align-items: start; }
-.ymp-shell main [data-qa="published-localization"] .published-field { grid-template-columns: minmax(0, 1fr); gap: 4px !important; padding: 10px 0; }
-.ymp-shell main [data-qa="published-localization"] > div { gap: 0 !important; }
-.ymp-shell main [data-qa="published-localization"] > div > h3 { padding-top: 10px; }
+.ymp-sec main .published-page { display: grid !important; grid-template-columns: minmax(0, 1fr) 420px; grid-template-rows: auto auto auto 1fr; gap: 16px !important; align-items: start; }
+.ymp-sec main .published-page > * { grid-column: 1 / -1; }
+.ymp-sec main .published-page > [data-qa="published-summary"] { margin: -12px 0 4px; }
+.ymp-sec main .published-page > [data-qa="published-section-general"] { grid-column: 1; grid-row: 3 / span 2; height: 100%; }
+.ymp-sec main .published-page > :is([data-qa="published-section-features"], [data-qa="published-build"]) { grid-column: 2; height: 100%; }
+.ymp-sec main .published-page :is(h2, h3) { margin: 0; padding: 0; }
+.ymp-sec main .published-fields { gap: 0 !important; margin: 0; }
+.ymp-sec main .published-field { grid-template-columns: 170px minmax(0, 1fr); gap: 20px !important; padding: 8px 0; }
+.ymp-sec main .published-value { max-width: 70ch; }
+.ymp-sec main [data-qa="published-build"] { gap: 0 !important; }
+.ymp-sec main [data-qa="published-build"] > h2 { margin-bottom: 12px; }
+.ymp-sec main [data-qa="published-build"] .published-field { grid-template-columns: 120px minmax(0, 1fr); gap: 16px !important; }
+.ymp-sec main [data-qa="published-build"] .published-field .g-flex { flex-wrap: wrap; }
+.ymp-sec main [data-qa="published-section-features"] .published-field { grid-template-columns: minmax(0, 1fr) auto; }
+.ymp-sec main [data-qa="published-localization"] { display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 56px !important; align-items: start; }
+.ymp-sec main [data-qa="published-localization"] .published-field { grid-template-columns: minmax(0, 1fr); gap: 4px !important; padding: 10px 0; }
+.ymp-sec main [data-qa="published-localization"] > div { gap: 0 !important; }
+.ymp-sec main [data-qa="published-localization"] > div > h3 { padding-top: 10px; }
 
 /* ---------- черновик ---------- */
-.ymp-shell main .section-fields { gap: 16px !important; }
-.ymp-shell main .section-layout { gap: 32px !important; }
-.ymp-shell main .draft-language-toolbar { background: var(--pe-base); }
-.ymp-shell main footer.g-box { border-top: 0; background: var(--pe-base); box-shadow: 0 -10px 12px -2px var(--pe-base); z-index: 5; }
+.ymp-sec main .section-fields { gap: 16px !important; }
+.ymp-sec main .section-layout { gap: 32px !important; }
+.ymp-sec main .draft-language-toolbar { background: var(--pe-base); }
+.ymp-sec main footer.g-box { border-top: 0; background: var(--pe-base); box-shadow: 0 -10px 12px -2px var(--pe-base); z-index: 5; }
 
 /* ---------- отзывы: один лист, слева автор, справа текст ---------- */
-.ymp-shell main .reviews-screen { gap: 16px !important; }
-.ymp-shell main .reviews-summary { max-width: none; padding: 24px 28px; }
-.ymp-shell main .reviews-summary-layout { grid-template-columns: 252px minmax(0, 560px) !important; gap: 28px !important; align-items: center; }
-.ymp-shell main [data-qa="reviews-rating-value"] { font-size: 40px; line-height: 48px; font-weight: 600; }
-.ymp-shell main .reviews-stars, .ymp-shell main .reviews-stars svg { color: var(--pe-star); }
-.ymp-shell main .reviews-distribution .g-progress__item { background-color: var(--pe-star) !important; }
-.ymp-shell main [data-qa="reviews-results"] > .g-flex > .g-flex:has(> .reviews-item) { gap: 0 !important; padding: 4px 28px; }
-.ymp-shell main .reviews-item { padding: 22px 0 !important; border: 0; border-radius: 0; }
-.ymp-shell main .reviews-item + .reviews-item { border-top: 1px solid var(--pe-line); }
-.ymp-shell main .reviews-item > .g-flex { display: grid !important; grid-template-columns: 252px minmax(0, 1fr); gap: 0 28px !important; align-items: start; }
-.ymp-shell main .reviews-item > .g-flex > * { grid-column: 2; max-width: 880px; }
-.ymp-shell main .reviews-item > .g-flex > :not(:first-child):not(:last-child) { margin-bottom: 10px; }
-.ymp-shell main .reviews-item > .g-flex > :first-child { grid-column: 1; grid-row: 1 / span 12; align-items: flex-start !important; }
-.ymp-shell main .reviews-author { min-width: 0; gap: 2px !important; }
-.ymp-shell main .reviews-author > .g-text { font-size: 15px; line-height: 20px; overflow-wrap: anywhere; }
-.ymp-shell main .reviews-author .g-button { margin-left: -6px; }
-.ymp-shell main .reviews-author > .g-flex { flex-wrap: wrap; gap: 0 12px !important; }
+.ymp-sec main .reviews-screen { gap: 16px !important; }
+.ymp-sec main .reviews-summary { max-width: none; padding: 24px 28px; }
+.ymp-sec main .reviews-summary-layout { grid-template-columns: 252px minmax(0, 560px) !important; gap: 28px !important; align-items: center; }
+.ymp-sec main [data-qa="reviews-rating-value"] { font-size: 40px; line-height: 48px; font-weight: 600; }
+.ymp-sec main .reviews-stars, .ymp-sec main .reviews-stars svg { color: var(--pe-star); }
+.ymp-sec main .reviews-distribution .g-progress__item { background-color: var(--pe-star) !important; }
+.ymp-sec main [data-qa="reviews-results"] > .g-flex > .g-flex:has(> .reviews-item) { gap: 0 !important; padding: 4px 28px; }
+.ymp-sec main .reviews-item { padding: 22px 0 !important; border: 0; border-radius: 0; }
+.ymp-sec main .reviews-item + .reviews-item { border-top: 1px solid var(--pe-line); }
+.ymp-sec main .reviews-item > .g-flex { display: grid !important; grid-template-columns: 252px minmax(0, 1fr); gap: 0 28px !important; align-items: start; }
+.ymp-sec main .reviews-item > .g-flex > * { grid-column: 2; max-width: 880px; }
+.ymp-sec main .reviews-item > .g-flex > :not(:first-child):not(:last-child) { margin-bottom: 10px; }
+.ymp-sec main .reviews-item > .g-flex > :first-child { grid-column: 1; grid-row: 1 / span 12; align-items: flex-start !important; }
+.ymp-sec main .reviews-author { min-width: 0; gap: 2px !important; }
+.ymp-sec main .reviews-author > .g-text { font-size: 15px; line-height: 20px; overflow-wrap: anywhere; }
+.ymp-sec main .reviews-author .g-button { margin-left: -6px; }
+.ymp-sec main .reviews-author > .g-flex { flex-wrap: wrap; gap: 0 12px !important; }
 
 /* ответ разработчика: готовый на светлой подложке, форма ввода без неё, чтобы было видно само поле */
-.ymp-shell main .reviews-answer { border: 0; border-radius: 12px; background: var(--pe-field); }
-.ymp-shell main .reviews-answer-editor { padding: 6px 0 0; background: none; }
+.ymp-sec main .reviews-answer { border: 0; border-radius: 12px; background: var(--pe-field); }
+.ymp-sec main .reviews-answer-editor { padding: 6px 0 0; background: none; }
 
 /* ---------- страны и регионы: один список ---------- */
-.ymp-shell main .g-flex:has(> .g-card > .game-regions-group-header) { gap: 0 !important; padding: 8px 0; }
-.ymp-shell main .g-card:has(> .game-regions-group-header) { padding: 0 28px !important; background: none; border-radius: 0; }
-.ymp-shell main .g-card:has(> .game-regions-group-header) + .g-card { border-top: 1px solid var(--pe-line); }
-.ymp-shell main .game-regions-group-header { min-height: 0; height: auto; padding-block: 14px; }
-.ymp-shell main .game-regions-grid { padding: 2px 0 16px 26px; }
-.ymp-shell main .game-regions-group-header .g-text { font-size: 15px; font-weight: 500; }
+.ymp-sec main .g-flex:has(> .g-card > .game-regions-group-header) { gap: 0 !important; padding: 8px 0; }
+.ymp-sec main .g-card:has(> .game-regions-group-header) { padding: 0 28px !important; background: none; border-radius: 0; }
+.ymp-sec main .g-card:has(> .game-regions-group-header) + .g-card { border-top: 1px solid var(--pe-line); }
+.ymp-sec main .game-regions-group-header { min-height: 0; height: auto; padding-block: 14px; }
+.ymp-sec main .game-regions-grid { padding: 2px 0 16px 26px; }
+.ymp-sec main .game-regions-group-header .g-text { font-size: 15px; font-weight: 500; }
 
 /* ---------- продвижение ---------- */
-.ymp-shell main .promotion-guide { display: grid; gap: 16px; }
-.ymp-shell main .promotion-guide-section { padding: 28px !important; }
-.ymp-shell main .promotion-guide h2 { font-size: 18px; line-height: 24px; font-weight: 600; }
-.ymp-shell main .promotion-step { border: 0; border-radius: 12px; }
-.ymp-shell main .promotion-faq { gap: 24px 48px; }
-.ymp-shell main .promotion-faq > article { padding: 0; background: none; }
+.ymp-sec main .promotion-guide { display: grid; gap: 16px; }
+.ymp-sec main .promotion-guide-section { padding: 28px !important; }
+.ymp-sec main .promotion-guide h2 { font-size: 18px; line-height: 24px; font-weight: 600; }
+.ymp-sec main .promotion-step { border: 0; border-radius: 12px; }
+.ymp-sec main .promotion-faq { gap: 24px 48px; }
+.ymp-sec main .promotion-faq > article { padding: 0; background: none; }
 
 /* ---------- реклама ---------- */
-.ymp-shell main .game-ads-cards { gap: 40px; padding: 24px 28px; }
-.ymp-shell main .game-ads-cards > .g-card { padding: 0 !important; background: none; border-radius: 0; }
+.ymp-sec main .game-ads-cards { gap: 40px; padding: 24px 28px; }
+.ymp-sec main .game-ads-cards > .g-card { padding: 0 !important; background: none; border-radius: 0; }
 
 /* ---------- A/B-тесты ---------- */
-.ymp-shell main .ab-audiences { gap: 16px; }
-.ymp-shell main .g-button_view_action[data-qa^="ab-create"]:not(.g-button_disabled) { --g-button-background-color: var(--pe-tint); --g-button-background-color-hover: var(--g-color-base-selection-hover); --g-button-text-color: var(--pe-accent-text); --g-button-text-color-hover: var(--pe-accent-text); }
+.ymp-sec main .ab-audiences { gap: 16px; }
+.ymp-sec main .g-button_view_action[data-qa^="ab-create"]:not(.g-button_disabled) { --g-button-background-color: var(--pe-tint); --g-button-background-color-hover: var(--g-color-base-selection-hover); --g-button-text-color: var(--pe-accent-text); --g-button-text-color-hover: var(--pe-accent-text); }
 
 /* ---------- таблицы и встроенные инструменты ---------- */
 .ymp-shell main [data-qa="iap-search"] { max-width: 420px; }
@@ -295,45 +295,45 @@ body.g-root_theme_dark {
 
 @media (max-width: 1280px) {
   .ymp-shell main.game-page { padding-inline: 24px; }
-  .ymp-shell main .published-page { grid-template-columns: minmax(0, 1fr) 380px; }
-  .ymp-shell main [data-qa="published-build"] .published-field { grid-template-columns: minmax(0, 1fr); gap: 4px !important; }
+  .ymp-sec main .published-page { grid-template-columns: minmax(0, 1fr) 380px; }
+  .ymp-sec main [data-qa="published-build"] .published-field { grid-template-columns: minmax(0, 1fr); gap: 4px !important; }
 }
 @media (max-width: 1100px) {
-  .ymp-shell main .published-page { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
-  .ymp-shell main [data-qa="published-localization"], .ymp-shell main .reviews-summary-layout { grid-template-columns: minmax(0, 1fr) !important; }
-  .ymp-shell main .published-page > section { grid-column: 1 !important; grid-row: auto !important; }
-  .ymp-shell main .reviews-item > .g-flex { grid-template-columns: minmax(0, 1fr); }
-  .ymp-shell main .reviews-item > .g-flex > :first-child, .ymp-shell main .reviews-item > .g-flex > * { grid-column: 1; grid-row: auto; }
+  .ymp-sec main .published-page { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  .ymp-sec main [data-qa="published-localization"], .ymp-sec main .reviews-summary-layout { grid-template-columns: minmax(0, 1fr) !important; }
+  .ymp-sec main .published-page > section { grid-column: 1 !important; grid-row: auto !important; }
+  .ymp-sec main .reviews-item > .g-flex { grid-template-columns: minmax(0, 1fr); }
+  .ymp-sec main .reviews-item > .g-flex > :first-child, .ymp-sec main .reviews-item > .g-flex > * { grid-column: 1; grid-row: auto; }
   .ymp-shell main .ymp-dist { grid-auto-flow: row; grid-template-rows: none !important; }
 }
 
 /* ---------- список игр ---------- */
 .ymp-shell .games-page { gap: 16px !important; }
 .ymp-shell .games-page > header { gap: 4px !important; margin-bottom: 4px; }
-.ymp-shell .games-table { overflow-x: auto; }
-.ymp-shell .games-table table { display: grid; grid-template-columns: var(--ymp-gt, minmax(150px, 3fr) repeat(2, minmax(84px, 1fr)) minmax(130px, 1.5fr) 56px); }
-.ymp-no-ruCisRating .games-table [class*="_id_ruCisRating"], .ymp-no-worldRating .games-table [class*="_id_worldRating"], .ymp-no-status .games-table [class*="_id_status"], .games-table tr[data-ymp-off], .games-filters [data-ymp-off] { display: none !important; }
-.ymp-shell .games-table :is(thead, tbody, tr) { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
-.ymp-shell .games-table :is(td, th) { display: flex; flex-direction: column; justify-content: center; width: auto !important; min-width: 0; padding: 10px 12px; box-sizing: border-box; }
+.ymp-tbl .games-table { overflow-x: auto; }
+.ymp-tbl .games-table table { display: grid; grid-template-columns: var(--ymp-gt, minmax(150px, 3fr) repeat(2, minmax(84px, 1fr)) minmax(130px, 1.5fr) 56px); }
+.ymp-no-ruCisRating .games-table :is([data-ymp-col="ruCisRating"], [class*="_id_ruCis"]), .ymp-no-worldRating .games-table :is([data-ymp-col="worldRating"], [class*="_id_world"]), .ymp-no-status .games-table :is([data-ymp-col="status"], [class*="_id_status"]), .games-table tr[data-ymp-off], .games-filters [data-ymp-off] { display: none !important; }
+.ymp-tbl .games-table :is(thead, tbody, tr) { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
+.ymp-tbl .games-table :is(td, th) { display: flex; flex-direction: column; justify-content: center; width: auto !important; min-width: 0; padding: 10px 12px; box-sizing: border-box; }
 .ymp-shell .games-page > .g-flex:has(> .games-filters) { flex-wrap: wrap; }
 .ymp-shell .games-page .games-filters { flex: none; max-width: 100%; }
-.ymp-shell .games-table tbody td { border-top: 1px solid var(--pe-line) !important; }
-.ymp-shell .games-table th { position: relative; flex-direction: row; align-items: center; justify-content: flex-start; gap: 4px; border-bottom: 0; text-align: left; white-space: normal; word-break: normal; overflow-wrap: normal; }
-.ymp-shell .games-table [colspan] { grid-column: 1 / -1; }
-.ymp-shell .games-table :is(td, th):first-child { padding-left: 24px; }
-.ymp-shell .games-table :is(td, th):last-child { padding-right: 20px; align-items: flex-end; }
-.ymp-shell .games-table th:last-child { align-items: center; justify-content: flex-end; padding-block: 0; }
-.ymp-shell .games-table .game-icon { --g-avatar-size: 40px; width: 40px; height: 40px; border-radius: 10px; overflow: hidden; }
-.ymp-shell .games-table .game-icon img { width: 40px; height: 40px; }
-.ymp-shell .games-table .game-title { min-width: 0; gap: 0 !important; }
-.ymp-shell .games-table .game-title a { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--pe-text); font-weight: 500; line-height: 20px; word-break: normal; overflow-wrap: break-word; }
-.ymp-shell .games-table .gt-table__cell_id_status .g-flex { flex-flow: row wrap !important; align-items: center !important; gap: 4px !important; }
+.ymp-tbl .games-table tbody td { border-top: 1px solid var(--pe-line) !important; }
+.ymp-tbl .games-table th { position: relative; flex-direction: row; align-items: center; justify-content: flex-start; gap: 4px; border-bottom: 0; text-align: left; white-space: normal; word-break: normal; overflow-wrap: normal; }
+.ymp-tbl .games-table [colspan] { grid-column: 1 / -1; }
+.ymp-tbl .games-table :is(td, th):first-child { padding-left: 24px; }
+.ymp-tbl .games-table :is(td, th):last-child { padding-right: 20px; align-items: flex-end; }
+.ymp-tbl .games-table th:last-child { align-items: center; justify-content: flex-end; padding-block: 0; }
+.ymp-tbl .games-table .game-icon { --g-avatar-size: 40px; width: 40px; height: 40px; border-radius: 10px; overflow: hidden; }
+.ymp-tbl .games-table .game-icon img { width: 40px; height: 40px; }
+.ymp-tbl .games-table .game-title { min-width: 0; gap: 0 !important; }
+.ymp-tbl .games-table .game-title a { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--pe-text); font-weight: 500; line-height: 20px; word-break: normal; overflow-wrap: break-word; }
+.ymp-tbl .games-table :is(.gt-table__cell_id_status, td[data-ymp-col="status"]) .g-flex { flex-flow: row wrap !important; align-items: center !important; gap: 4px !important; }
 @media (max-width: 1100px) {
-  .ymp-shell .games-table { overflow-x: auto; }
-  .ymp-shell .games-table :is(td, th), .ymp-shell .games-table :is(td, th):first-child { padding-inline: 8px; }
-  .ymp-shell .games-table th { gap: 2px; font-size: 12px; }
-  .ymp-shell .games-table .game-name { gap: 8px !important; }
-  .ymp-shell .games-table .game-icon, .ymp-shell .games-table .game-icon img { --g-avatar-size: 32px; width: 32px; height: 32px; }
+  .ymp-tbl .games-table { overflow-x: auto; }
+  .ymp-tbl .games-table :is(td, th), .ymp-tbl .games-table :is(td, th):first-child { padding-inline: 8px; }
+  .ymp-tbl .games-table th { gap: 2px; font-size: 12px; }
+  .ymp-tbl .games-table .game-name { gap: 8px !important; }
+  .ymp-tbl .games-table .game-icon, .ymp-tbl .games-table .game-icon img { --g-avatar-size: 32px; width: 32px; height: 32px; }
 }
 
 /* отмечено несколько статусов: в общей строке не выбран ни один */

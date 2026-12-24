@@ -4,7 +4,7 @@
   'use strict';
   if (window.__ympOn) return;   // расширение и скрипт для Tampermonkey стоят вместе: работает первая копия
   Object.defineProperty(window, '__ympOn', { value: true });
-  const C = window.__ympCore, NAV = window.__ympNav, HOME = window.__ympHome, TABLE = window.__ympTable;
+  const C = window.__ympCore, NAV = window.__ympNav, HOME = window.__ympHome, TABLE = window.__ympTable, GUARD = window.__ympGuard;
   const KEY = 'ymp-settings-3';
   const PERIODS = [[7, '7 дней'], [30, '30 дней'], [90, '90 дней'], [365, 'Год']];
   const GROUPS = [['day', 'Дни'], ['week', 'Недели'], ['month', 'Месяцы']];
@@ -22,11 +22,15 @@
   for (const k of ['cols', 'packs']) if (!st[k] || typeof st[k] !== 'object') st[k] = {};
   if (!PERIODS.some((p) => p[0] === st.period)) st.period = 30;
   if (!VIEWS[st.view]) st.view = 'overview';
+  // «Новое оформление включено» и «сейчас его можно показывать» разные вещи: пока консоль сломана целиком, показываем вид Яндекса, а выбор помним
+  let wish = st.on;
+  Object.defineProperty(st, 'on', { enumerable: true, get: () => wish && GUARD.ok('all'), set: (v) => { wish = v; } });
+  Object.defineProperty(st, 'toJSON', { value: () => ({ ...st, on: wish }) });
   let custom = null, group = null; // живут до перезагрузки страницы
   let zoom = null;                 // метрика, открытая в большом окне
   const chips = {};                // метрика -> { подпись линии: показана ли }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* недоступно */ } };
-  const set = (patch) => { Object.assign(st, patch); save(); render(); };
+  const set = (patch) => { if (patch.on) GUARD.forget(); Object.assign(st, patch); save(); render(); };
   const gameId = () => (location.pathname.match(/games\/(\d+)/) || [])[1];
   // классы ставим сразу, чтобы старое оформление и суммы не мелькали при загрузке
   const shell = () => {
@@ -34,9 +38,13 @@
     c?.toggle('ymp-shell', st.on);
     c?.toggle('ymp-acct', st.on && !gameId());   // страницы вне игры: Игры, Финансы, Организация
     c?.toggle('ymp-hide', st.hide);
+    // шапку, таблицу игр и раскладку раздела можно по отдельности вернуть в вид Яндекса
+    c?.toggle('ymp-top', st.on && GUARD.ok('head'));
+    c?.toggle('ymp-tbl', st.on && GUARD.ok('table'));
+    c?.toggle('ymp-sec', st.on && GUARD.ok(GUARD.place()));
     C.hide = st.hide;
     // консоль измеряет шапку один раз при загрузке; в «Виде Яндекса» шапка снова выше, возвращаем ей настоящую высоту
-    const bar = !st.on && document.querySelector('.gn-top-alert__wrapper')?.offsetHeight;
+    const bar = !(st.on && GUARD.ok('head')) && document.querySelector('.gn-top-alert__wrapper')?.offsetHeight;
     if (bar && document.body.style.getPropertyValue('--gn-top-alert-height') !== bar + 'px') document.body.style.setProperty('--gn-top-alert-height', bar + 'px');
   };
   shell();
@@ -84,7 +92,7 @@
       if (url.pathname.startsWith('/console/api/') && url.searchParams.get('organization')) {
         sess = { q: url.searchParams, headers: Object.fromEntries(new Headers(init?.headers || input.headers || {})) };
         HOME?.seen(sess); TABLE?.seen(sess);
-        if ((init?.method || input.method || 'GET') === 'GET') p = TABLE?.wire(url, p, kit) || p;
+        if ((init?.method || input.method || 'GET') === 'GET') p = TABLE?.wire(url, p, HOME.tableKit(kit)) || p;
         if (/^#(metrics|panel)/.test(location.hash) || url.pathname.endsWith('/api/game-metrics')) early();
       }
       if (url.pathname.endsWith('/api/game-context')) p.then((x) => (x.ok ? x.clone().json() : null)).then((j) => { if (j) { NAV?.learn(url.searchParams.get('game'), j); schedule(); } }).catch(() => {});
@@ -339,9 +347,9 @@
     btn({ 'aria-pressed': String(on(v)), 'data-k': key + v, onclick: () => pick(v) }, t)));
 
   // ---------- вкладки и фильтры ----------
-  function buildHead(tab) {
+  function buildHead(tab, on) {
     const box = h('div', { class: 'ymp ymp-head' });
-    if (!st.on) { box.append(h('span', { class: 'ymp-grow' }), btn({ class: 'ymp-link', onclick: () => set({ on: true }) }, 'Вернуть новый вид')); return box; }
+    if (!on) { if (!st.on) box.append(h('span', { class: 'ymp-grow' }), btn({ class: 'ymp-link', onclick: () => set({ on: true }) }, 'Вернуть новый вид')); return box; }
     const now = OWN_TABS.includes(tab) ? st.view : tab;
     const one = (id, text, fn, off) => btn({ class: 'ymp-tab', role: 'tab', 'aria-selected': String(id === now), 'data-k': 't' + id, disabled: off, onclick: fn }, text);
     const rest = [...document.querySelectorAll('.metrics > .g-tab-list .g-tab[data-tab]')].filter((t) => !OWN_TABS.includes(t.dataset.tab));
@@ -464,8 +472,8 @@
       h('div', { class: 'ymp-card ymp-pcard ymp-t' + tone }, btn({ class: 'ymp-phead', 'data-k': 'qh' + spot, title: 'Открыть раздел метрик', onclick: () => go(view, spot) }, tile(pic), title, far.cloneNode(true)),
         spot === 'money' && HOME?.earning() ? h('div', { class: 'ymp-earn' }) : main(view, spot, hero), rows.map(row(view, spot))))));
   }
-  function syncPanel() {
-    const grid = document.querySelector('.panel-grid'), seen = !!(st.on && gameId() && grid?.getClientRects().length);
+  function syncPanel(on) {
+    const grid = document.querySelector('.panel-grid'), seen = !!(on && st.on && gameId() && grid?.getClientRects().length);
     if (seen) early(true);
     const e = seen ? home() : null, box = grid?.parentElement;
     if (!e) { document.querySelector('.ymp-pulse')?.remove(); return; }
@@ -725,7 +733,7 @@
     e ? btn({ class: 'ymp-link', onclick: () => load(req) }, 'Повторить') : null, btn({ class: 'ymp-link', onclick: () => set({ on: false }) }, 'Открыть вид Яндекса'))));
   let shown = '', stamp = 0, since = 0;          // stamp растёт при каждом явном изменении состояния
   const render = () => { stamp++; safeSync(); };
-  const safeSync = () => { try { sync(); } catch (e) { console.error('[Яндекс Консоль Плюс]', e); } };
+  const safeSync = () => { GUARD.zone('sync', sync); GUARD.watch(); };
 
   const kit = { st, set, h, s, btn, seg, place, again: () => safeSync() };
   const earnings = () => document.querySelectorAll('.ymp-earn').forEach((n) => HOME?.earn(n, gameId(), kit, !!n.closest('.ymp-dash')));
@@ -737,7 +745,7 @@
   }
   const news = () => { const n = st.on && gameId() ? TABLE?.reviews(gameId()) : 0; return n ? { reviews: { text: TABLE.plus(n), title: TABLE.newRev(n) } } : null; };
   // меню обновляем отдельно: раскрытие списка не трогает саму страницу
-  const side = () => NAV?.sync(st.on, schedule, { open: st.tree, now: OWN_TABS.includes(activeTab()) ? st.view : 'purchases', items: TREE, news: news(), toggle: fold, go: (id) => (id === 'purchases' ? goTab(id) : go(id)) });
+  const side = () => GUARD.zone('menu', (on) => NAV?.sync(on && st.on, schedule, { open: st.tree, now: OWN_TABS.includes(activeTab()) ? st.view : 'purchases', items: TREE, news: news(), toggle: fold, go: (id) => (id === 'purchases' ? goTab(id) : go(id)) }));
   // Плашка родных переключателей: одна на всех, переезжает к выбранному. Появляясь заново, сразу встаёт на место.
   const pills = new WeakMap();
   function pill(g) {
@@ -758,23 +766,30 @@
   document.addEventListener('change', (e) => { const g = st.on && e.target.closest?.('main .g-segmented-radio-group'); if (g) pill(g); }, true);
 
   function sync() {
-    theme();
+    const { zone, ok } = GUARD;
+    zone('метки', GUARD.adapt);
+    zone('тема', theme);
     shell();
     const active = document.activeElement?.closest?.('.ymp') ? document.activeElement.dataset.k : null;
-side();
-    syncPanel();
-    HOME?.sync(kit);
-    slide();
-    NAV?.shares(st.on && !!gameId());
-    if (st.on) NAV?.ratings();
-    NAV?.links(st.on, gameId());
+    side();
+    zone('panel', syncPanel);
+    zone('списки', () => HOME?.sync(kit));
+    zone('переключатели', slide);
+    zone('panel', (on) => NAV?.shares(on && st.on && !!gameId()));
+    if (st.on) zone('рейтинг', () => NAV?.ratings());
+    zone('menu', (on) => NAV?.links(on && st.on, gameId()));
+    zone('dash', (on) => metrics(on && st.on, active));
+    // столбцам не хватило мест: рисуем обычной таблицей сразу, не дожидаясь проверки
+    if (ok('table') && GUARD.uneven()) document.documentElement.classList.remove('ymp-tbl');
+  }
+  function metrics(on, active) {
     const html = document.documentElement, list = document.querySelector('.metrics > .g-tab-list'), tab = activeTab();
     // разделы консоль тоже прячет, а не удаляет: на других страницах «Метрики» остаются в документе
     const page = list?.parentElement.getClientRects().length ? list.parentElement : null;
     // консоль не удаляет закрытые вкладки, а прячет: живая та, где есть кнопка периода
     const dateBtn = document.querySelector('[data-qa="metrics-date-range"]'), root = dateBtn?.closest('[data-qa="game-metrics"]');
     const game = gameId();
-    const live = !!(page && root && st.on && OWN_TABS.includes(tab));
+    const live = !!(page && root && on && OWN_TABS.includes(tab));
     if (jump && Date.now() - jump.at > 1e4) jump = null;
     if (jump && page && tab) {
       const want = jump.tab || (OWN_TABS.includes(tab) ? tab : 'game');
@@ -783,12 +798,12 @@ side();
     }
     if (live) follow(dateBtn.parentElement, dateBtn.textContent.trim(), tab);
     const e = req && req.game === game ? cache.get(keyOf(req)) : null;
-    html.classList.toggle('ymp-on', !!page && st.on);
+    html.classList.toggle('ymp-on', !!page && on);
     html.classList.toggle('ymp-live', live);
     html.classList.toggle('ymp-custom', live && !!custom);
-    if (page) place(page, '.ymp-head', [st.on, st.view, tab, list.querySelectorAll('.g-tab').length].join('|'), () => buildHead(tab), (n) => list.before(n));
+    if (page) place(page, '.ymp-head', [on, st.view, tab, list.querySelectorAll('.g-tab').length].join('|'), () => buildHead(tab, on), (n) => list.before(n));
     // доход скрыт, а вкладка целиком из сумм самой консоли: закрываем её всю
-    const closed = !!page && st.hide && (SALES.includes(tab) || (!st.on && tab === 'adv'));
+    const closed = !!page && st.hide && (SALES.includes(tab) || (!on && tab === 'adv'));
     html.classList.toggle('ymp-closed', closed);
     if (closed) place(page, '.ymp-sales', 'x', () => h('div', { class: 'ymp ymp-card ymp-wait ymp-sales' }, h('span', {}, 'Доход скрыт. ', btn({ class: 'ymp-link', 'data-k': 'open', onclick: () => set({ hide: false }) }, 'Показать'))), (n) => list.after(n));
     else document.querySelector('.ymp-sales')?.remove();
@@ -838,6 +853,8 @@ side();
   addEventListener('pointerover', (e) => { if (e.target.closest?.('.ymp-nav [data-k="nmetrics"]')) early(); }, true);
   addEventListener('hashchange', () => schedule());
   const ours = (n) => (n.nodeType === 1 ? n : n.parentElement)?.closest?.('.ymp');
+  GUARD.start(() => GUARD.zone('sync', sync));
+  addEventListener('resize', () => GUARD.watch(700));
   const start = () => {
     new MutationObserver((ms) => { if (ms.some((x) => !ours(x.target))) schedule(); }).observe(document, { childList: true, subtree: true });
     new MutationObserver((ms) => { if (ms.some((x) => !ours(x.target))) schedule(); }).observe(document.body, { attributes: true, attributeFilter: ['aria-current', 'aria-selected'], subtree: true });
