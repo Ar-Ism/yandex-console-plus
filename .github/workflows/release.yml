@@ -11,6 +11,8 @@ jobs:
       - uses: actions/checkout@v7
       - name: Метка совпадает с версией
         run: test "v$(node -p "require('./extension/manifest.json').version")" = "$GITHUB_REF_NAME"
+      - name: Название и описание из CHANGELOG.md
+        run: title=$(node scripts/notes.mjs "${GITHUB_REF_NAME#v}") && echo "TITLE=$title" >> "$GITHUB_ENV"
       - run: node scripts/build.mjs
       - run: for f in extension/*.js dist/*.js; do node --check "$f"; done
       - name: Файл под старым именем, чтобы обновлялись скрипты, поставленные до переименования
@@ -18,4 +20,4 @@ jobs:
       - name: Опубликовать
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/yandex-console-plus.zip dist/yandex-console-plus.user.js dist/metrics-plus.user.js --title "Яндекс Консоль Плюс ${GITHUB_REF_NAME#v}" --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" dist/yandex-console-plus.zip dist/yandex-console-plus.user.js dist/metrics-plus.user.js --title "$TITLE" --notes-file dist/notes.md

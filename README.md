@@ -67,7 +67,7 @@ npm run build
 npm run check
 ```
 
-Новая версия: поменяйте `version` в `extension/manifest.json` и `VERSION` в `extension/guard.js` и отправьте метку, например `v4.16.0`. GitHub соберёт и опубликует файлы сам.
+Новая версия: поменяйте `version` в `extension/manifest.json` и `VERSION` в `extension/guard.js`, допишите, что нового, в `CHANGELOG.md` и отправьте метку, например `v4.16.0`. GitHub соберёт и опубликует файлы сам.
 
 ## Лицензия
 
