@@ -13,7 +13,9 @@ jobs:
         run: test "v$(node -p "require('./extension/manifest.json').version")" = "$GITHUB_REF_NAME"
       - run: node scripts/build.mjs
       - run: for f in extension/*.js dist/*.js; do node --check "$f"; done
+      - name: Файл под старым именем, чтобы обновлялись скрипты, поставленные до переименования
+        run: cp dist/yandex-console-plus.user.js dist/metrics-plus.user.js
       - name: Опубликовать
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/metrics-plus.zip dist/metrics-plus.user.js --title "Метрики+ ${GITHUB_REF_NAME#v}" --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" dist/yandex-console-plus.zip dist/yandex-console-plus.user.js dist/metrics-plus.user.js --title "Яндекс Консоль Плюс ${GITHUB_REF_NAME#v}" --generate-notes

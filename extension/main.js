@@ -725,7 +725,7 @@
     e ? btn({ class: 'ymp-link', onclick: () => load(req) }, 'Повторить') : null, btn({ class: 'ymp-link', onclick: () => set({ on: false }) }, 'Открыть вид Яндекса'))));
   let shown = '', stamp = 0, since = 0;          // stamp растёт при каждом явном изменении состояния
   const render = () => { stamp++; safeSync(); };
-  const safeSync = () => { try { sync(); } catch (e) { console.error('[Метрики+]', e); } };
+  const safeSync = () => { try { sync(); } catch (e) { console.error('[Яндекс Консоль Плюс]', e); } };
 
   const kit = { st, set, h, s, btn, seg, place, again: () => safeSync() };
   const earnings = () => document.querySelectorAll('.ymp-earn').forEach((n) => HOME?.earn(n, gameId(), kit, !!n.closest('.ymp-dash')));

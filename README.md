@@ -1,5 +1,5 @@
 <p align="center"><img src="docs/icon.png" width="140" alt=""></p>
-<h1 align="center">Метрики+</h1>
+<h1 align="center">Яндекс Консоль Плюс</h1>
 <p align="center">Удобная <a href="https://games.yandex.ru/console/">Консоль Яндекс Игр</a>: понятные метрики, доход за месяц и аккуратное оформление.</p>
 
 ![Обзор метрик](docs/overview.png)
@@ -29,13 +29,13 @@
 
 1. Поставьте [Tampermonkey](https://www.tampermonkey.net/).
 2. В Chrome откройте `chrome://extensions` → Tampermonkey → «Сведения» и включите «Разрешить пользовательские скрипты». Если такого пункта нет, включите «Режим разработчика» справа вверху.
-3. Откройте [metrics-plus.user.js](../../releases/latest/download/metrics-plus.user.js) и нажмите «Установить».
+3. Откройте [yandex-console-plus.user.js](../../releases/latest/download/yandex-console-plus.user.js) и нажмите «Установить».
 
 ### Расширение: без Tampermonkey
 
-1. Скачайте [metrics-plus.zip](../../releases/latest/download/metrics-plus.zip) и распакуйте в папку, которую не будете удалять.
+1. Скачайте [yandex-console-plus.zip](../../releases/latest/download/yandex-console-plus.zip) и распакуйте в папку, которую не будете удалять.
 2. Откройте `chrome://extensions` и включите «Режим разработчика» справа вверху.
-3. Нажмите «Загрузить распакованное расширение» и выберите папку `metrics-plus`.
+3. Нажмите «Загрузить распакованное расширение» и выберите папку `yandex-console-plus`.
 
 Чтобы обновить, скачайте новый архив, замените файлы в той же папке и нажмите круглую стрелку на карточке расширения.
 
@@ -55,7 +55,7 @@
 npm run build
 ```
 
-В папке `dist` появятся архив и скрипт. Новая версия: поменяйте `version` в `extension/manifest.json` и отправьте метку, например `v4.15.4`. GitHub соберёт и опубликует файлы сам.
+В папке `dist` появятся архив и скрипт. Новая версия: поменяйте `version` в `extension/manifest.json` и отправьте метку, например `v4.15.5`. GitHub соберёт и опубликует файлы сам.
 
 ## Лицензия
 

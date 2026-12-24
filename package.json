@@ -1,5 +1,5 @@
 {
-  "name": "metrics-plus",
+  "name": "yandex-console-plus",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -7,6 +7,6 @@
     "build": "node scripts/build.mjs"
   },
   "config": {
-    "repo": "Ar-Ism/metrics-plus"
+    "repo": "Ar-Ism/yandex-console-plus"
   }
 }

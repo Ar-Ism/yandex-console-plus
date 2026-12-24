@@ -1,5 +1,5 @@
 // Собирает из папки extension два файла для установки: архив и скрипт для Tampermonkey.
-// Запуск: node scripts/build.mjs   Результат: dist/metrics-plus.zip и dist/metrics-plus.user.js
+// Запуск: node scripts/build.mjs   Результат: dist/yandex-console-plus.zip и dist/yandex-console-plus.user.js
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -16,10 +16,10 @@ const repo = process.env.GITHUB_REPOSITORY || pkg.config?.repo || '';
 const home = repo && `https://github.com/${repo}`;
 
 function userscript() {
-  const file = 'metrics-plus.user.js';
+  const file = 'yandex-console-plus.user.js';
   const icon = 'data:image/png;base64,' + fs.readFileSync(path.join(src, 'icons/48.png')).toString('base64');
   const head = [
-    ['name', manifest.name], ['namespace', home || 'metrics-plus'], ['version', manifest.version], ['description', manifest.description],
+    ['name', manifest.name], ['namespace', home || 'yandex-console-plus'], ['version', manifest.version], ['description', manifest.description],
     ['license', pkg.license], ['icon', icon], ...page.matches.map((m) => ['match', m]),
     ['run-at', 'document-start'], ['grant', 'none'], ['sandbox', 'raw'], ['inject-into', 'page'], ['noframes', ''],
     ...(home ? [['homepageURL', home], ['supportURL', home + '/issues'],
@@ -43,7 +43,7 @@ function zip() {
   const parts = [], index = [];
   let at = 0;
   for (const f of files) {
-    const data = fs.readFileSync(path.join(src, f)), body = zlib.deflateRawSync(data, { level: 9 }), name = Buffer.from('metrics-plus/' + f);
+    const data = fs.readFileSync(path.join(src, f)), body = zlib.deflateRawSync(data, { level: 9 }), name = Buffer.from('yandex-console-plus/' + f);
     const meta = Buffer.alloc(26);
     // версия 2.0, имена в UTF-8, сжатие deflate, дата постоянная: одинаковый код даёт одинаковый архив
     [20, 0x800, 8, 0, 0x5c21].forEach((v, i) => meta.writeUInt16LE(v, i * 2));
@@ -57,7 +57,7 @@ function zip() {
   }
   const dir = Buffer.concat(index), end = Buffer.alloc(18);
   end.writeUInt16LE(files.length, 4); end.writeUInt16LE(files.length, 6); end.writeUInt32LE(dir.length, 8); end.writeUInt32LE(at, 12);
-  fs.writeFileSync(path.join(out, 'metrics-plus.zip'), Buffer.concat([...parts, dir, Buffer.from('PK\x05\x06'), end]));
+  fs.writeFileSync(path.join(out, 'yandex-console-plus.zip'), Buffer.concat([...parts, dir, Buffer.from('PK\x05\x06'), end]));
 }
 
 fs.mkdirSync(out, { recursive: true });
