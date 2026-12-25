@@ -1,0 +1,10 @@
+{
+  "ru": {
+    "name": "Консоль Плюс для Яндекс Игр",
+    "description": "Неофициальное расширение для разработчиков: доход рядом с играми, понятные метрики, уведомления и аккуратный вид консоли."
+  },
+  "en": {
+    "name": "Console Plus for Yandex Games",
+    "description": "Unofficial extension for developers: revenue next to your games, clear metrics, notifications and a cleaner console."
+  }
+}

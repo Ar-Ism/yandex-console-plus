@@ -395,6 +395,7 @@ html:has(#ymp-pop:popover-open) button[popovertarget=ymp-pop] { background: var(
 .ymp-live .ymp-bar-wrap { position: sticky; top: var(--gn-top-alert-height, 48px); z-index: 20; padding: 14px 0; background: var(--pe-base); }
 .ymp-live:not(.ymp-custom) [data-qa=metrics-date-range] .g-button__text { font-size: 0; }
 .ymp-live:not(.ymp-custom) [data-qa=metrics-date-range] .g-button__text::before { content: "Свой период"; font-size: 13px; }
+html:lang(en).ymp-live:not(.ymp-custom) [data-qa=metrics-date-range] .g-button__text::before { content: "Custom range"; }
 .ymp-shell.ymp-custom main [data-qa=metrics-date-range]:not(.g-button_disabled) { --g-button-background-color: var(--pe-tint); --g-button-background-color-hover: var(--pe-tint); --g-button-text-color: var(--pe-accent-text); --g-button-text-color-hover: var(--pe-accent-text); }
 .ymp-seg { display: inline-flex; flex: none; padding: 2px; border-radius: 8px; background: var(--pe-ctl); }
 .ymp-zoom .ymp-seg { background: var(--pe-fill); }
@@ -570,6 +571,7 @@ dialog.ymp-zoom::backdrop { background: #00000073; }
 
 /* ---------- логотип под выбранную тему ---------- */
 body[data-ymp-theme=dark] .brand-logo { content: url(https://yastatic.net/s3/games-static/logo/console_ru_white.png); }
+html:lang(en) body[data-ymp-theme=dark] .brand-logo { content: url(https://yastatic.net/s3/games-static/logo/console_en_white.png); }
 
 /* часть консоли временно в виде Яндекса: точка у шестерёнки, подробности в настройках */
 .ymp-gear { position: relative; }

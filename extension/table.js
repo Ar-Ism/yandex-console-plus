@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   if (window.__ympOn) return;
-  const NAV = window.__ympNav, C = window.__ympCore, nativeFetch = window.fetch;
+  const T = window.__ympT, NAV = window.__ympNav, C = window.__ympCore, nativeFetch = window.fetch;
   const HOUR = 36e5, STORE = 'ymp-games-1';
   let kit = null, h, btn, ctx = {}, any = false, stuck = false, blocked = false;
   const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -21,31 +21,31 @@
   const when = (word, v) => { const d = iso(v); return d ? word + ' ' + day(d) : ''; };
   const KINDS = {
     media: {
-      name: 'Креативы', one: 'A/B-тест креативов', hash: 'abt', api: 'ab-media', ask: { page: 1, copyEnglish: true },
+      name: T('Креативы'), one: T('A/B-тест креативов'), hash: 'abt', api: 'ab-media', ask: { page: 1, copyEnglish: true },
       icon: 'M3.5 3h9a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM2.5 11l3-3 2.3 2.3 1.9-1.9 3.8 3.8M10.6 6h.01',
       all: (j) => list(j.experiments).map((e) => ({ e, id: String(e.id), title: '', text: e.status || '', mood: moodOf(e.status || '', e.statusTone) })),
       read(j, old) {
         const open = new Set((j.audiences || []).map((a) => String(a.experimentId))), all = this.all(j);
         const live = all.filter(({ e, id }) => !e.stopped && (e.started || open.has(id)) && !DRAFT.test(e.status));
-        return [...new Set([...live, ...lost(all, old)])].map((x) => ['', x.text, x.mood === 'wait' ? when('подан', x.e.created) : x.mood === 'bad' ? '' : when('с', x.e.started), 0, x.id, x.mood]);
+        return [...new Set([...live, ...lost(all, old)])].map((x) => ['', x.text, x.mood === 'wait' ? when(T('подан'), x.e.created) : x.mood === 'bad' ? '' : when(T('с'), x.e.started), 0, x.id, x.mood]);
       }
     },
     build: {
-      name: 'Сборки', one: 'A/B-тест сборки', hash: 'build-exp', api: 'ab-build', ask: { presentation: 'admin-actions', page: 1 },
+      name: T('Сборки'), one: T('A/B-тест сборки'), hash: 'build-exp', api: 'ab-build', ask: { presentation: 'admin-actions', page: 1 },
       icon: 'M8 1.8 13.5 4.9v6.2L8 14.2 2.5 11.1V4.9ZM2.5 4.9 8 8l5.5-3.1M8 8v6.2',
       all: (j) => list(j.experiments).map((e) => ({ e, id: String(e.id), title: e.title || '', text: e.status || '', mood: moodOf(e.status || '', e.tone) })),
       read(j, old) {
         const all = this.all(j), id = j.activeId ? String(j.activeId) : '', on = id ? all.find((x) => x.id === id) || { e: {}, id, title: '', text: '', mood: 'run' } : null;
-        return [...new Set([...(on && !DRAFT.test(on.text) ? [on] : []), ...lost(all, old)])].map((x) => [x.title, x.text, x.mood === 'wait' ? when('подан', x.e.created) : '', 0, x.id, x.mood]);
+        return [...new Set([...(on && !DRAFT.test(on.text) ? [on] : []), ...lost(all, old)])].map((x) => [x.title, x.text, x.mood === 'wait' ? when(T('подан'), x.e.created) : '', 0, x.id, x.mood]);
       }
     },
     promo: {
-      name: 'Акции', one: 'Акция', hash: 'promos', api: 'game-promos', ask: { pageSize: 50 },
+      name: T('Акции'), one: T('Акция'), hash: 'promos', api: 'game-promos', ask: { pageSize: 50 },
       icon: 'M8.4 2.5h4.1a1 1 0 0 1 1 1v4.1L7.7 13.4a1 1 0 0 1-1.4 0L2.6 9.7a1 1 0 0 1 0-1.4ZM10.8 5.2h.01',
       all: (j) => list(j.rows).map((e) => ({ e, id: String(e.id), title: e.title || '', text: e.statusLabel || '', mood: { rejected: 'bad', checking: 'wait' }[e.status] || (e.status === 'scheduled' || e.startTime > now() ? 'soon' : 'run') })),
       read(j, old) {
         const all = this.all(j);
-        return [...new Set([...all.filter((x) => LIVE.includes(x.e.status)), ...lost(all, old)])].map((x) => [x.title, x.text, x.mood === 'soon' && x.e.startTime ? 'с ' + day(new Date(x.e.startTime * 1000).toISOString()) : '', x.mood === 'bad' ? 0 : x.e.endTime || 0, x.id, x.mood]);
+        return [...new Set([...all.filter((x) => LIVE.includes(x.e.status)), ...lost(all, old)])].map((x) => [x.title, x.text, x.mood === 'soon' && x.e.startTime ? T('с ') + day(new Date(x.e.startTime * 1000).toISOString()) : '', x.mood === 'bad' ? 0 : x.e.endTime || 0, x.id, x.mood]);
       }
     },
     dates: {
@@ -119,7 +119,7 @@
 
   // ---------- что изменилось с прошлого раза ----------
   // Сравниваем свежие ответы с тем, что запомнили раньше: рейтинг, статус, тесты и акции. Записи живут две недели.
-  const NEWS = 'ymp-news-1', RATE = [['ruCis', 'Рейтинг в РФ и СНГ'], ['world', 'Рейтинг в мире']];
+  const NEWS = 'ymp-news-1', RATE = [['ruCis', T('Рейтинг в РФ и СНГ')], ['world', T('Рейтинг в мире')]];
   let news = recall(''), saving = 0;
   function recall(org) {
     let n = {};
@@ -139,12 +139,12 @@
     const rate = RATE.map(([k]) => { const v = parseFloat(String(r.ratings?.find((x) => x.id === k)?.value ?? '').replace(',', '.')); return Number.isNaN(v) ? null : v; });
     if (!had) { news.base[id] = { s, rate, t: r.title }; save(); return; }
     if (had.t !== r.title) { had.t = r.title; save(); }      // название нужно ленте и там, где списка игр нет
-    if (had.s !== s) { if (s) say(id, 'panel', 'Статус: ' + s); had.s = s; save(); }
+    if (had.s !== s) { if (s) say(id, 'panel', T('Статус: ') + s); had.s = s; save(); }
     // рейтинг каждый день ходит на единицу туда-сюда, сообщаем со сдвига в три
     RATE.forEach(([, name], i) => {
       const a = had.rate[i], b = rate[i];
       if (b === null || (a !== null && Math.abs(b - a) < 3)) return;
-      if (a !== null) say(id, 'panel', `${name}: был ${a}, стал ${b}`, Math.sign(b - a));
+      if (a !== null) say(id, 'panel', T`${name}: был ${a}, стал ${b}`, Math.sign(b - a));
       had.rate[i] = b; save();
     });
   }
@@ -153,8 +153,8 @@
     // записи до версии 4.20 были без номера, их узнаём по названию
     const name = (x) => KINDS[k].one + (x[0] ? ` «${x[0]}»` : ''), twin = (all, x) => all.find((y) => (x[4] && y[4] ? y[4] === x[4] : y[0] === x[0]));
     const tell1 = (x, text, mood) => say(id, KINDS[k].hash, name(x) + ': ' + text.toLowerCase(), mood === 'bad' ? -1 : mood === 'run' ? 1 : 0);
-    for (const x of fresh) { const was = twin(old, x); if (!was || was[1] !== x[1]) tell1(x, x[1] || 'идёт', x[5]); }
-    for (const x of old) if (!twin(fresh, x) && x[5] !== 'bad') { const end = x[4] && KINDS[k].all(j).find((y) => y.id === x[4]); tell1(x, end && end.text && end.text !== x[1] ? end.text : 'больше не идёт', end?.mood === 'bad' ? 'bad' : ''); }
+    for (const x of fresh) { const was = twin(old, x); if (!was || was[1] !== x[1]) tell1(x, x[1] || T('идёт'), x[5]); }
+    for (const x of old) if (!twin(fresh, x) && x[5] !== 'bad') { const end = x[4] && KINDS[k].all(j).find((y) => y.id === x[4]); tell1(x, end && end.text && end.text !== x[1] ? end.text : T('больше не идёт'), end?.mood === 'bad' ? 'bad' : ''); }
   }
   let timer = 0;
   const again = () => { timer ||= setTimeout(() => { timer = 0; kit?.again(); }, 150); };
@@ -219,7 +219,7 @@
     askRev(id, false);
   }
   const plus = (n) => '+' + (n >= 20 ? '20' : n);
-  const newRev = (n) => (n >= 20 ? 'Новых отзывов 20 или больше' : 'Новых отзывов: ' + n);
+  const newRev = (n) => (n >= 20 ? T('Новых отзывов 20 или больше') : T('Новых отзывов: ') + n);
   const listKey = (q) => [q.get('q') || '', q.get('filter') || ''].join('|');
   async function roster(q, total) {
     const key = listKey(q), had = lists.get(key);
@@ -384,16 +384,16 @@
   }
 
   // ---------- столбцы, порядок и фильтр ----------
-  const COLS = { inc: 'Доход', week: 'Рост за неделю', all: 'Игроки в день', fresh: 'Новые в день', time: 'Время в игре', d1: 'Retention D1', per: 'Доход с 1000 игроков', ruCisRating: 'Рейтинг', worldRating: 'Рейтинг в мире', upd: 'Обновлена', add: 'Добавлена', run: 'Тесты и акции', rev: 'Отзывы', status: 'Статус' };
-  const MET = ['all', 'fresh', 'time', 'd1', 'per'], UNIT = { time: 'мин', d1: '%', per: '₽' };
+  const COLS = { inc: T('Доход'), week: T('Рост за неделю'), all: T('Игроки в день'), fresh: T('Новые в день'), time: T('Время в игре'), d1: 'Retention D1', per: T('Доход с 1000 игроков'), ruCisRating: T('Рейтинг'), worldRating: T('Рейтинг в мире'), upd: T('Обновлена'), add: T('Добавлена'), run: T('Тесты и акции'), rev: T('Отзывы'), status: T('Статус') };
+  const MET = ['all', 'fresh', 'time', 'd1', 'per'], UNIT = { time: T('мин'), d1: '%', per: '₽' };
   const WIDE = { ...Object.fromEntries(MET.map((k) => [k, 'minmax(84px, .9fr)'])), inc: 'minmax(92px, 1fr)', week: 'minmax(80px, .9fr)', rev: 'minmax(84px, .8fr)', ruCisRating: 'minmax(74px, .95fr)', worldRating: 'minmax(74px, .95fr)', upd: 'minmax(100px, 1fr)', add: 'minmax(100px, 1fr)', run: 'minmax(88px, 1fr)', status: 'minmax(86px, .9fr)' };
-  const HINT = { name: ['От А до Я', 'От Я до А'], week: ['Сначала выросли', 'Сначала упали'], upd: ['Сначала новые', 'Сначала старые'], add: ['Сначала новые', 'Сначала старые'], run: ['Сначала с тестами', 'Сначала без тестов'], rev: ['Сначала с новыми', 'Сначала без новых'], status: ['По алфавиту', 'В обратном порядке'] };
+  const HINT = { name: [T('От А до Я'), T('От Я до А')], week: [T('Сначала выросли'), T('Сначала упали')], upd: [T('Сначала новые'), T('Сначала старые')], add: [T('Сначала новые'), T('Сначала старые')], run: [T('Сначала с тестами'), T('Сначала без тестов')], rev: [T('Сначала с новыми'), T('Сначала без новых')], status: [T('По алфавиту'), T('В обратном порядке')] };
   const now = () => Date.now() / 1000;
   const items = (id, k) => (own.by[id]?.[k]?.[1] || []).filter((x) => !x[3] || x[3] > now());
   const kinds = (id) => RUN.filter((k) => items(id, k).length);
   const dead = (id) => (rows.get(id)?.statuses || []).some((x) => GONE.test(x.label));
   const known = (id) => rows.get(id)?.canOpen === false || RUN.every((k) => own.by[id]?.[k]);
-  const SHOW = { media: 'A/B-тест креативов', build: 'A/B-тест сборки', promo: 'Акция' };
+  const SHOW = { media: T('A/B-тест креативов'), build: T('A/B-тест сборки'), promo: T('Акция') };
   // Консоль отдаёт список только по одному статусу. Когда отмечено несколько, берём «Все игры» и сверяем их со списками каждого статуса.
   // «Нужны исправления» консоль показывает только среди всех игр, своего списка у статуса нет: узнаём его по самим играм.
   const FIX = 'ymp-fix', needs = (id) => (rows.get(id)?.statuses || []).some((x) => x.tone === 'danger' || /исправл|отклон|отказ|reject|declin/i.test(x.label));
@@ -441,12 +441,12 @@
     const sum = ctx.weekSum?.(id), n = m.all?.[0];
     return n && sum !== null && sum !== undefined ? [(sum / (n * 7)) * 1000] : null;
   }
-  const WHAT = { all: 'Игроков в день', fresh: 'Новых игроков в день', time: 'Среднее время в игре за день', d1: 'Доля новых игроков, вернувшихся на следующий день', per: 'Доход на 1000 игроков в день', ruCisRating: RATE[0][1] };
+  const WHAT = { all: T('Игроков в день'), fresh: T('Новых игроков в день'), time: T('Среднее время в игре за день'), d1: T('Доля новых игроков, вернувшихся на следующий день'), per: T('Доход на 1000 игроков в день'), ruCisRating: RATE[0][1] };
   function metric(id, k) {
     const v = measure(id, k), hide = k === 'per' && kit.st.hide;
-    if (!v || v[0] === null) return h('span', { class: 'ymp-mut', title: v === undefined ? 'Загружается' : 'Консоль не отдала данные' }, v === undefined ? '…' : '—');
+    if (!v || v[0] === null) return h('span', { class: 'ymp-mut', title: v === undefined ? T('Загружается') : T('Консоль не отдала данные') }, v === undefined ? '…' : '—');
     const say = (x) => C.fmt(['all', 'fresh'].includes(k) && x >= 10 ? Math.round(x) : x, UNIT[k] || ''), r = v[1] ? v[0] / v[1] - 1 : null, p = r === null ? 0 : Math.round(Math.abs(r) * 100);
-    return [h('span', { class: 'ymp-inc-v', title: `${WHAT[k]}, в среднем за последние 7 дней` + (v[1] ? `. Неделей раньше ${say(v[1])}` : '') }, hide ? '•••' : say(v[0])),
+    return [h('span', { class: 'ymp-inc-v', title: T`${WHAT[k]}, в среднем за последние 7 дней` + (v[1] ? T`. Неделей раньше ${say(v[1])}` : '') }, hide ? '•••' : say(v[0])),
       r === null ? null : h('span', { class: 'ymp-d', 'data-tone': p ? Math.sign(r) : 0 }, r >= 9.995 ? '×' + Math.round(r + 1) : p ? (r > 0 ? '+' : '−') + p + '%' : '0%')];
   }
   const picked = () => !!(mix || must.size), fits = (id) => (!must.size || kinds(id).some((k) => must.has(k))) && inMix(id);
@@ -500,9 +500,9 @@
   }
   const native = (tr, id) => { if (!(id in spot)) return null; const all = plainCells(tr); return all.length === wideOf ? all[spot[id]] : null; };
   const label = (tr) => { for (const id of Object.keys(spot)) { const n = native(tr, id); if (n && n.dataset.ympCol !== id) n.dataset.ympCol = id; } };
-  const day = (v) => { const y = v.slice(0, 4) === String(new Date().getFullYear()); return new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', ...(y ? {} : { year: 'numeric' }), timeZone: 'UTC' }).format(new Date(v)).replace(/\sг\.$/, ''); };
+  const day = (v) => { const y = v.slice(0, 4) === String(new Date().getFullYear()); return T.df({ day: 'numeric', month: 'short', ...(y ? {} : { year: 'numeric' }), timeZone: 'UTC' }).format(new Date(v)).replace(/\sг\.$/, ''); };
   function sorter(id, name) {
-    const s = order(), on = s?.by === id, turn = up(id), step = !on ? 0 : s.dir === turn ? 1 : 2, hint = [...(HINT[id] || ['Сначала больше', 'Сначала меньше']), 'Порядок Яндекса'][step];
+    const s = order(), on = s?.by === id, turn = up(id), step = !on ? 0 : s.dir === turn ? 1 : 2, hint = [...(HINT[id] || [T('Сначала больше'), T('Сначала меньше')]), T('Порядок Яндекса')][step];
     const next = [{ by: id, dir: turn }, { by: id, dir: -turn }, null][step];
     const b = btn({ class: 'ymp ymp-sort', 'data-k': 's' + id, 'aria-label': `${name}: ${hint.toLowerCase()}`, title: (id === 'ruCisRating' ? WHAT[id] + '. ' : '') + hint, onclick: () => kit.set({ sort: next }) }, NAV.icon(ARROW));
     b.dataset.sig = [step, on && s.dir].join('|');
@@ -513,7 +513,7 @@
   function shorten(tr, on) {
     const th = tr && native(tr, 'ruCisRating'), t = th && document.createTreeWalker(th, NodeFilter.SHOW_TEXT).nextNode();
     if (!t) return;
-    if (on && /РФ/.test(t.data)) { th.ympName = t.data; t.data = COLS.ruCisRating; } else if (!on && th.ympName) { t.data = th.ympName; delete th.ympName; }
+    if (on && /РФ|\bCIS\b/.test(t.data)) { th.ympName = t.data; t.data = T(COLS.ruCisRating); } else if (!on && th.ympName) { t.data = th.ympName; delete th.ympName; }
   }
   // У Яндекса своя сортировка по рейтингу, но она знает только два столбца. Пока работает наша, его кнопка не мешает ни мыши, ни клавиатуре.
   const quiet = (th, on) => { const b = th.querySelector('[role=button]:not(.ymp)'), v = on ? -1 : 0; if (b && b.tabIndex !== v) b.tabIndex = v; };
@@ -524,10 +524,10 @@
       quiet(th, !!b);
       if (s?.by === id) th.setAttribute('aria-sort', s.dir > 0 ? 'ascending' : 'descending'); else if (b) th.removeAttribute('aria-sort');
     };
-    if (tr.firstElementChild) one(tr.firstElementChild, 'name', 'Игра');
+    if (tr.firstElementChild) one(tr.firstElementChild, 'name', T('Игра'));
     for (const id of cols) { const th = tr.querySelector(`:scope > .ymp-c-${id}`) || native(tr, id); if (th) one(th, id, COLS[id]); }
     const end = tr.lastElementChild;
-    if (end && !end.querySelector('.ymp-cfg')) end.append(btn({ class: 'ymp ymp-icon ymp-cfg', 'data-k': 'cfg', 'aria-label': 'Столбцы', title: 'Столбцы', popovertarget: 'ymp-cols' }, NAV.icon(SLIDERS)));
+    if (end && !end.querySelector('.ymp-cfg')) end.append(btn({ class: 'ymp ymp-icon ymp-cfg', 'data-k': 'cfg', 'aria-label': T('Столбцы'), title: T('Столбцы'), popovertarget: 'ymp-cols' }, NAV.icon(SLIDERS)));
   }
   // Раздел игры открываем через родную ссылку в этой же строке, чтобы страница не загружалась заново
   function jump(e, id, hash) {
@@ -539,7 +539,7 @@
     const go = () => { if (location.pathname.endsWith('/games/' + id)) location.replace('#' + hash); else if (++n < 60) setTimeout(go, 25); else location.assign(url); };
     go();
   }
-  const tell = (id, k) => items(id, k).map(([title, status, more, end]) => [KINDS[k].one + (title ? ` «${title}»` : ''), [status, more, end ? 'до ' + day(new Date(end * 1000).toISOString()) : ''].filter(Boolean).join(', ')].filter(Boolean).join(': ')).join('\n');
+  const tell = (id, k) => items(id, k).map(([title, status, more, end]) => [KINDS[k].one + (title ? ` «${title}»` : ''), [status, more, end ? T('до ') + day(new Date(end * 1000).toISOString()) : ''].filter(Boolean).join(', ')].filter(Boolean).join(': ')).join('\n');
   // Цвет значка: важнее то, что требует внимания
   const mood = (x) => x[5] || moodOf(x[1] || ''), worst = (id, k) => MOODS.find((m) => items(id, k).some((x) => mood(x) === m)) || 'run';
   // Карточка у значков: всё, что идёт у игры, словами. Появляется по наведению и с клавиатуры, сама мышь не ловит.
@@ -550,7 +550,7 @@
     if (!at.isConnected || !all.length) return;
     shut();
     hint = h('div', { class: 'ymp ymp-runcard', role: 'tooltip' }, all.slice(0, 6).map(([k, x]) => h('div', { class: 'ymp-s-' + mood(x) }, h('span', { class: 'ymp-run' }, NAV.icon(KINDS[k].icon)),
-      h('span', {}, h('b', {}, KINDS[k].one + (x[0] ? ` «${x[0]}»` : '')), h('span', { class: 'ymp-mut' }, h('i', {}, x[1] || 'Идёт'), [x[2], x[3] ? 'до ' + day(new Date(x[3] * 1000).toISOString()) : ''].filter(Boolean).map((v) => ', ' + v).join(''))))));
+      h('span', {}, h('b', {}, KINDS[k].one + (x[0] ? ` «${x[0]}»` : '')), h('span', { class: 'ymp-mut' }, h('i', {}, x[1] || T('Идёт')), [x[2], x[3] ? T('до ') + day(new Date(x[3] * 1000).toISOString()) : ''].filter(Boolean).map((v) => ', ' + v).join(''))))));
     hint.ympAt = at;
     document.body.append(hint);
     const r = at.getBoundingClientRect(), w = hint.offsetWidth, tall = hint.offsetHeight, low = r.bottom + 8;
@@ -571,14 +571,14 @@
     if (MET.includes(k)) return metric(id, k);
     if (k === 'rev') {
       const x = own.by[id]?.rev?.[1];
-      if (!x || (!x.n && !x.total)) return h('span', { class: 'ymp-mut', title: x ? 'Отзывов нет' : 'Загружается' }, x ? '—' : '…');
-      const title = [x.total ? 'Всего отзывов: ' + C.num(x.total) : '', x.n ? newRev(x.n) : 'Новых нет'].filter(Boolean).join('. ');
+      if (!x || (!x.n && !x.total)) return h('span', { class: 'ymp-mut', title: x ? T('Отзывов нет') : T('Загружается') }, x ? '—' : '…');
+      const title = [x.total ? T('Всего отзывов: ') + C.num(x.total) : '', x.n ? newRev(x.n) : T('Новых нет')].filter(Boolean).join('. ');
       return h('a', { class: 'ymp-revs', href: `/console/games/${id}#reviews`, title, 'aria-label': title, 'data-k': 'rev' + id, onclick: (e) => jump(e, id, 'reviews') }, x.total ? h('span', {}, C.num(x.total)) : null, x.n ? h('span', { class: 'ymp-new' }, plus(x.n)) : null);
     }
-    if (k === 'run' && !kinds(id).length) return h('span', { class: 'ymp-mut', title: known(id) ? 'Сейчас ничего не идёт' : 'Загружается' }, known(id) ? '—' : '…');
+    if (k === 'run' && !kinds(id).length) return h('span', { class: 'ymp-mut', title: known(id) ? T('Сейчас ничего не идёт') : T('Загружается') }, known(id) ? '—' : '…');
     if (k === 'run') return h('div', { class: 'ymp-runs', 'data-id': id }, kinds(id).map((x) => h('a', { class: `ymp-run ymp-s-${worst(id, x)}`, href: `/console/games/${id}#${KINDS[x].hash}`, 'aria-label': tell(id, x), 'data-k': x + id, onclick: (e) => { shut(); jump(e, id, KINDS[x].hash); } }, NAV.icon(KINDS[x].icon))));
     const d = own.by[id]?.dates?.[1], v = d?.[k === 'add' ? 0 : 1];
-    return v ? h('span', { title: k === 'add' ? 'Первая публикация' : 'Последнее изменение' }, day(v)) : h('span', { class: 'ymp-mut' }, d ? '—' : '…');
+    return v ? h('span', { title: k === 'add' ? T('Первая публикация') : T('Последнее изменение') }, day(v)) : h('span', { class: 'ymp-mut' }, d ? '—' : '…');
   }
   const sigOf = (id, k) => (!id ? 'x' : k === 'inc' ? ctx.incomeSig(id) : k === 'week' ? ctx.weekSig(id) : k === 'rev' ? [own.by[id]?.rev?.[1].n, own.by[id]?.rev?.[1].total].join() : MET.includes(k) ? [String(measure(id, k)), measure(id, k) === undefined, kit.st.hide].join('|') : k === 'run' ? known(id) + RUN.map((x) => tell(id, x) + (items(id, x).length ? worst(id, x) : '')).join('|') : String(own.by[id]?.dates?.[1]));
   function fill(tr, cols, tag) {
@@ -798,12 +798,12 @@
   // выбрали другую, не сохранив: прежняя осталась какой была.
   const only = (...ids) => Object.fromEntries(Object.keys(COLS).map((id) => [id, ids.includes(id)]));
   const PACKS = {
-    base: ['Обычный', {}],
-    money: ['Доход', only('inc', 'week', 'per', 'all', 'run', 'status')],
-    crowd: ['Игроки', only('all', 'fresh', 'time', 'd1', 'ruCisRating', 'worldRating', 'rev', 'status')],
-    full: ['Все', only(...Object.keys(COLS))]
+    base: [T('Обычный'), {}],
+    money: [T('Доход'), only('inc', 'week', 'per', 'all', 'run', 'status')],
+    crowd: [T('Игроки'), only('all', 'fresh', 'time', 'd1', 'ruCisRating', 'worldRating', 'rev', 'status')],
+    full: [T('Все'), only(...Object.keys(COLS))]
   };
-  const GROUPS = [['Доход', ['inc', 'week', 'per']], ['Игроки', ['all', 'fresh', 'time', 'd1']], ['Оценки', ['ruCisRating', 'worldRating', 'rev']], ['Об игре', ['status', 'run', 'upd', 'add']]];
+  const GROUPS = [[T('Доход'), ['inc', 'week', 'per']], [T('Игроки'), ['all', 'fresh', 'time', 'd1']], [T('Оценки'), ['ruCisRating', 'worldRating', 'rev']], [T('Об игре'), ['status', 'run', 'upd', 'add']]];
   let naming = null, doomed = '';      // имя новой заготовки, пока его вводят; своя заготовка, удаление которой ждёт второго нажатия
   // Своя заготовка помнит весь вид: столбцы, фильтр и сортировку. Готовые меняют только столбцы.
   // Ушли из своей в готовую: фильтр и порядок возвращаются к тем, что были до неё (st.prior), чтобы игры не остались скрытыми.
@@ -844,22 +844,22 @@
       wear(packs[0], { mine: st.mine.filter((x) => x.id !== pack.id) });
     };
     const sure = doomed === pack.id && !dirty;
-    pop('ymp-cols', 'Столбцы', [JSON.stringify(on), packs.map((x) => x.id + x.name), pack.id, dirty, pack.old, naming !== null, sure].join('|'), 'right', (n) => {
+    pop('ymp-cols', T('Столбцы'), [JSON.stringify(on), packs.map((x) => x.id + x.name), pack.id, dirty, pack.old, naming !== null, sure].join('|'), 'right', (n) => {
       if (!n.ympTap) { n.ympTap = true; n.addEventListener('toggle', (e) => { if (e.newState === 'closed' && (naming !== null || doomed)) { naming = null; doomed = ''; kit.again(); } }); }
-      const field = naming === null ? null : h('input', { type: 'text', class: 'ymp-packname', 'data-k': 'pname', placeholder: 'Название заготовки', maxlength: 24, 'aria-label': 'Название заготовки', autocomplete: 'off' });
+      const field = naming === null ? null : h('input', { type: 'text', class: 'ymp-packname', 'data-k': 'pname', placeholder: T('Название заготовки'), maxlength: 24, 'aria-label': T('Название заготовки'), autocomplete: 'off' });
       if (field) {
         field.value = naming;
         field.addEventListener('input', () => { naming = field.value; });
         field.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') create(); else if (e.key === 'Escape') { e.preventDefault(); ask(null); } });
       }
       return [
-        h('div', { class: 'ymp-packs', role: 'group', 'aria-label': 'Заготовки' }, packs.map((x) => btn({ 'aria-pressed': String(x.id === pack.id), 'data-k': 'pk' + x.id, onclick: () => { if (x.id !== pack.id) wear(x); } }, x.name)),
-          btn({ class: 'ymp-packnew', 'data-k': 'pnew', 'aria-pressed': String(naming !== null), title: 'Новая заготовка: запомнит столбцы, фильтр и сортировку', 'aria-label': 'Новая заготовка', onclick: () => ask(naming === null ? '' : null) }, NAV.icon('M8 3.5v9M3.5 8h9'))),
+        h('div', { class: 'ymp-packs', role: 'group', 'aria-label': T('Заготовки') }, packs.map((x) => btn({ 'aria-pressed': String(x.id === pack.id), 'data-k': 'pk' + x.id, onclick: () => { if (x.id !== pack.id) wear(x); } }, x.name)),
+          btn({ class: 'ymp-packnew', 'data-k': 'pnew', 'aria-pressed': String(naming !== null), title: T('Новая заготовка: запомнит столбцы, фильтр и сортировку'), 'aria-label': T('Новая заготовка'), onclick: () => ask(naming === null ? '' : null) }, NAV.icon('M8 3.5v9M3.5 8h9'))),
         h('div', { class: 'ymp-colset' }, GROUPS.map(([title, ids]) => [title, ids.filter((id) => id in on)]).filter((x) => x[1].length).map(([title, ids]) => h('div', { role: 'group', 'aria-label': title }, h('span', { class: 'ymp-setname' }, title),
           ids.map((id) => btn({ class: 'ymp-opt', role: 'checkbox', 'aria-checked': String(on[id]), 'data-k': 'c' + id, title: WHAT[id] || null, onclick: () => { doomed = ''; set({ cols: { ...st.cols, [id]: !on[id] }, ...(on[id] && st.sort?.by === id ? { sort: null } : {}) }); } }, h('span', { class: 'ymp-tick' }, NAV.icon(TICK)), COLS[id]))))),
-        h('div', { class: 'ymp-packrow' }, field ? [field, btn({ class: 'ymp-packsave', 'data-k': 'pmake', onclick: create }, 'Создать')] : [
-          btn({ class: sure ? 'ymp-packgone' : null, 'data-k': 'pback', disabled: !dirty && !pack.old && !pack.mine, title: dirty ? `Вернуть «${pack.name}», как было сохранено` : pack.mine ? `Удалить заготовку «${pack.name}»` : pack.old ? `Вернуть исходный набор «${pack.name}»` : null, onclick: back }, dirty ? 'Отменить' : sure ? 'Точно удалить?' : pack.mine ? 'Удалить' : 'Сбросить'),
-          btn({ class: 'ymp-packsave', 'data-k': 'psave', disabled: !dirty, title: dirty ? `Запомнить ${pack.mine ? 'столбцы, фильтр и сортировку' : 'эти столбцы'} в «${pack.name}»` : null, onclick: save }, 'Сохранить')])];
+        h('div', { class: 'ymp-packrow' }, field ? [field, btn({ class: 'ymp-packsave', 'data-k': 'pmake', onclick: create }, T('Создать'))] : [
+          btn({ class: sure ? 'ymp-packgone' : null, 'data-k': 'pback', disabled: !dirty && !pack.old && !pack.mine, title: dirty ? T`Вернуть «${pack.name}», как было сохранено` : pack.mine ? T`Удалить заготовку «${pack.name}»` : pack.old ? T`Вернуть исходный набор «${pack.name}»` : null, onclick: back }, dirty ? T('Отменить') : sure ? T('Точно удалить?') : pack.mine ? T('Удалить') : T('Сбросить')),
+          btn({ class: 'ymp-packsave', 'data-k': 'psave', disabled: !dirty, title: dirty ? T`Запомнить ${pack.mine ? T('столбцы, фильтр и сортировку') : T('эти столбцы')} в «${pack.name}»` : null, onclick: save }, T('Сохранить'))])];
     });
     views(root, packs, pack, dirty, wear, save);
   }
@@ -867,25 +867,25 @@
   function views(root, packs, pack, dirty, wear, save) {
     const by = root.querySelector('.ymp-only'), mine = packs.filter((x) => x.mine);
     if (!by || !mine.length) { root.querySelector('.ymp-view')?.remove(); document.getElementById('ymp-view')?.remove(); return; }
-    const tell = (x) => [...x.show.st.map((v) => called.get(v) || v), ...x.show.run.map((k) => SHOW[k] || k)].join(', ') || 'Все игры';
-    const say = (x) => (x.mine ? tell(x) + (x.sort ? `. Порядок: ${(x.sort.by === 'name' ? 'Игра' : COLS[x.sort.by]).toLowerCase()} ${x.sort.dir > 0 ? '↑' : '↓'}` : '') : null);
-    kit.place(by.parentElement, '.ymp-view', pack.id + pack.name, () => btn({ class: 'ymp ymp-view', 'data-k': 'view', popovertarget: 'ymp-view', title: 'Вид таблицы', 'aria-label': 'Вид таблицы: ' + pack.name }, NAV.icon('M2.5 3.5h11v9h-11zM2.5 6.5h11M6.5 6.5v6'), h('span', {}, pack.name), NAV.icon('M4.5 6.5 8 10l3.5-3.5')), (n) => by.after(n));
+    const tell = (x) => [...x.show.st.map((v) => called.get(v) || v), ...x.show.run.map((k) => SHOW[k] || k)].join(', ') || T('Все игры');
+    const say = (x) => (x.mine ? tell(x) + (x.sort ? T`. Порядок: ${(x.sort.by === 'name' ? T('Игра') : COLS[x.sort.by]).toLowerCase()} ${x.sort.dir > 0 ? '↑' : '↓'}` : '') : null);
+    kit.place(by.parentElement, '.ymp-view', pack.id + pack.name, () => btn({ class: 'ymp ymp-view', 'data-k': 'view', popovertarget: 'ymp-view', title: T('Вид таблицы'), 'aria-label': T('Вид таблицы: ') + pack.name }, NAV.icon('M2.5 3.5h11v9h-11zM2.5 6.5h11M6.5 6.5v6'), h('span', {}, pack.name), NAV.icon('M4.5 6.5 8 10l3.5-3.5')), (n) => by.after(n));
     const one = (x) => btn({ class: 'ymp-opt', 'aria-pressed': String(x.id === pack.id), 'data-k': 'v' + x.id, title: say(x), onclick: () => { document.getElementById('ymp-view').hidePopover(); if (x.id !== pack.id) wear(x); } }, h('span', {}, x.name));
-    pop('ymp-view', 'Вид таблицы', [packs.map((x) => [x.id, x.name, say(x)]), pack.id, dirty && pack.mine].join('|'), 'left', () => [h('span', { class: 'ymp-setname' }, 'Мои: игры и столбцы'), ...mine.map(one), h('span', { class: 'ymp-setname' }, 'Готовые: только столбцы'), ...packs.filter((x) => !x.mine).map(one),
-      dirty && pack.mine ? h('div', { class: 'ymp-packrow' }, btn({ 'data-k': 'vback', title: `Вернуть «${pack.name}», как было сохранено`, onclick: () => wear(pack) }, 'Отменить'), btn({ class: 'ymp-packsave', 'data-k': 'vsave', title: `Запомнить столбцы, фильтр и сортировку в «${pack.name}»`, onclick: save }, 'Сохранить')) : null].filter(Boolean));
+    pop('ymp-view', T('Вид таблицы'), [packs.map((x) => [x.id, x.name, say(x)]), pack.id, dirty && pack.mine].join('|'), 'left', () => [h('span', { class: 'ymp-setname' }, T('Мои: игры и столбцы')), ...mine.map(one), h('span', { class: 'ymp-setname' }, T('Готовые: только столбцы')), ...packs.filter((x) => !x.mine).map(one),
+      dirty && pack.mine ? h('div', { class: 'ymp-packrow' }, btn({ 'data-k': 'vback', title: T`Вернуть «${pack.name}», как было сохранено`, onclick: () => wear(pack) }, T('Отменить')), btn({ class: 'ymp-packsave', 'data-k': 'vsave', title: T`Запомнить столбцы, фильтр и сортировку в «${pack.name}»`, onclick: save }, T('Сохранить'))) : null].filter(Boolean));
   }
   const BELL = 'M4 11.5V7a4 4 0 0 1 8 0v4.5M2.5 11.5h11M6.7 13.8h2.6';
   // ---------- уведомления ----------
   // Один колокольчик в шапке, рядом с названием студии, на всех страницах. В ленте перемены из news.log и новые отзывы.
   // Прочитанное остаётся в ленте две недели, отметка r хранится у каждой записи.
   const TALK = 'M8 2.8c3.2 0 5.7 2 5.7 4.7S11.2 12.2 8 12.2c-.7 0-1.3-.1-1.9-.3L3 13.2l.8-2.5C2.8 9.9 2.3 8.8 2.3 7.5 2.3 4.8 4.8 2.8 8 2.8Z', STAR = 'M8 2.3l1.7 3.6 3.9.5-2.9 2.7.8 3.9L8 11.1 4.5 13l.8-3.9L2.4 6.4l3.9-.5Z', PAPER = 'M4.5 2.5h4.7l2.8 2.8v7.2a1 1 0 0 1-1 1H4.5a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1ZM6 8h4M6 10.5h3';
-  const FEED = [['', 'Все'], ['rev', 'Отзывы'], ['run', 'Тесты и акции'], ['rate', 'Рейтинг'], ['stat', 'Статус']];
-  const feedOf = (x) => (x.hash === 'reviews' ? 'rev' : x.hash !== 'panel' ? 'run' : /^Рейтинг/.test(x.text) ? 'rate' : 'stat');
+  const FEED = [['', T('Все')], ['rev', T('Отзывы')], ['run', T('Тесты и акции')], ['rate', T('Рейтинг')], ['stat', T('Статус')]];
+  const feedOf = (x) => (x.hash === 'reviews' ? 'rev' : x.hash !== 'panel' ? 'run' : /^(Рейтинг|Rating|Global rating)/.test(x.text) ? 'rate' : 'stat');
   const nameOf = (id) => rows.get(id)?.title || news.base[id]?.t || '';
   const lookOf = (x) => {
     const kind = feedOf(x), text = x.text.slice(x.text.indexOf(': ') + 2);
     if (kind === 'rev') return [TALK, 'soon'];
-    const mood = x.tone > 0 ? 'run' : x.tone < 0 || /исправл/i.test(text) ? 'bad' : kind === 'rate' || /больше не|заверш|законч|останов|снят|архив|удал|чернов/i.test(text) ? 'soon' : moodOf(text);
+    const mood = x.tone > 0 ? 'run' : x.tone < 0 || /исправл|changes needed/i.test(text) ? 'bad' : kind === 'rate' || /больше не|заверш|законч|останов|снят|архив|удал|чернов|no longer|finish|ended|stopp|unpublish|archiv|delet|draft/i.test(text) ? 'soon' : moodOf(text);
     return [kind === 'run' ? KINDS[RUN.find((k) => KINDS[k].hash === x.hash)]?.icon || PAPER : kind === 'rate' ? STAR : PAPER, mood];
   };
   // Открыли ленту: всё прочитано, число сразу уходит. Точки у нового (glow) остаются, пока лента открыта.
@@ -920,11 +920,11 @@
     if (!k.st.on || !sess || !(context?.getClientRects().length || gear)) { old(); return; }
     kit ||= k; ({ h, btn } = k);
     gather();
-    const all = news.log.filter((x) => nameOf(x.id)), fresh = all.filter((x) => !x.r).length, name = 'Уведомления' + (fresh ? ', новых: ' + fresh : '');
+    const all = news.log.filter((x) => nameOf(x.id)), fresh = all.filter((x) => !x.r).length, name = T('Уведомления') + (fresh ? T(', новых: ') + fresh : '');
     // без названия студии (на телефоне) колокольчик стоит у шестерёнки
     const beside = context?.getClientRects().length ? [context, context.firstElementChild === had ? had?.nextElementSibling : context.firstElementChild] : [gear.parentElement, gear];
     let b = had;
-    if (b?.dataset.n !== String(fresh)) { b = btn({ class: 'ymp ymp-icon ymp-bell', 'data-k': 'bell', 'data-n': String(fresh), popovertarget: 'ymp-bell', title: 'Уведомления', 'aria-label': name }, NAV.icon(BELL), fresh ? h('span', { class: 'ymp-bellnum' }, fresh > 99 ? '99+' : String(fresh)) : null); if (had) had.replaceWith(b); }
+    if (b?.dataset.n !== String(fresh)) { b = btn({ class: 'ymp ymp-icon ymp-bell', 'data-k': 'bell', 'data-n': String(fresh), popovertarget: 'ymp-bell', title: T('Уведомления'), 'aria-label': name }, NAV.icon(BELL), fresh ? h('span', { class: 'ymp-bellnum' }, fresh > 99 ? '99+' : String(fresh)) : null); if (had) had.replaceWith(b); }
     if (b.parentElement !== beside[0] || b.nextElementSibling !== beside[1]) beside[0].insertBefore(b, beside[1]);
     const games = [...new Set(all.map((x) => x.id))].map((id) => [id, nameOf(id)]).sort((x, y) => x[1].localeCompare(y[1], 'ru'));
     if (gameNow && !games.some(([id]) => id === gameNow)) gameNow = '';
@@ -936,24 +936,24 @@
       const next = at()?.offsetHeight;      // список короче или длиннее: окно плавно меняет высоту
       if (was && next && was !== next && !calm()) at().animate([{ height: was + 'px' }, { height: next + 'px' }], MOVE);
     };
-    const dated = (at) => { const d = new Intl.DateTimeFormat('sv-SE'), v = d.format(at); return v === d.format(Date.now()) ? 'Сегодня' : v === d.format(Date.now() - 864e5) ? 'Вчера' : day(v).replace(/\.$/, ''); };
-    const clock = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' });
-    const n = k.pop('ymp-bell', 'Уведомления', JSON.stringify([kindNow, gameNow, dated(Date.now() - 1728e5), games.length, all.map((x) => [x.at, x.id, hot(x), x.text])]), 'left', (box) => {
+    const dated = (at) => { const d = new Intl.DateTimeFormat('sv-SE'), v = d.format(at); return v === d.format(Date.now()) ? T('Сегодня') : v === d.format(Date.now() - 864e5) ? T('Вчера') : day(v).replace(/\.$/, ''); };
+    const clock = T.df({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    const n = k.pop('ymp-bell', T('Уведомления'), JSON.stringify([kindNow, gameNow, dated(Date.now() - 1728e5), games.length, all.map((x) => [x.at, x.id, hot(x), x.text])]), 'left', (box) => {
       let last = '';
       return [
-        h('div', { class: 'ymp-bellhead' }, h('b', {}, 'Уведомления'),
-          games.length > 1 ? btn({ class: 'ymp-link ymp-bellgame', 'data-k': 'bgame', popovertarget: 'ymp-bellgame' }, h('span', {}, gameNow ? nameOf(gameNow) : 'Все игры'), NAV.icon('M4.5 6.5 8 10l3.5-3.5')) : null),
-        h('div', { class: 'ymp-bellkinds', role: 'group', 'aria-label': 'Что показать' }, FEED.map(([id, label]) => { const c = mine.filter((x) => hot(x) && (!id || feedOf(x) === id)).length; return btn({ 'aria-pressed': String(kindNow === id), 'data-k': 'bk' + id, onclick: () => pick(() => { kindNow = id; }) }, label, c ? h('span', {}, String(c)) : null); })),
+        h('div', { class: 'ymp-bellhead' }, h('b', {}, T('Уведомления')),
+          games.length > 1 ? btn({ class: 'ymp-link ymp-bellgame', 'data-k': 'bgame', popovertarget: 'ymp-bellgame' }, h('span', {}, gameNow ? nameOf(gameNow) : T('Все игры')), NAV.icon('M4.5 6.5 8 10l3.5-3.5')) : null),
+        h('div', { class: 'ymp-bellkinds', role: 'group', 'aria-label': T('Что показать') }, FEED.map(([id, label]) => { const c = mine.filter((x) => hot(x) && (!id || feedOf(x) === id)).length; return btn({ 'aria-pressed': String(kindNow === id), 'data-k': 'bk' + id, onclick: () => pick(() => { kindNow = id; }) }, label, c ? h('span', {}, String(c)) : null); })),
         h('div', { class: 'ymp-feed' }, list.length ? list.flatMap((x) => {
           const when = dated(x.at), [path, mood] = lookOf(x), rev = x.hash === 'reviews', stars = Math.round(x.stars || 0);
           const row = h('a', { class: 'ymp-note ymp-s-' + mood, 'data-new': hot(x) ? '' : null, href: `/console/games/${x.id}#${x.hash}`, onclick: (e) => { box.hidePopover(); jump(e, x.id, x.hash); } },
             h('span', { class: 'ymp-run' }, NAV.icon(path)),
-            h('span', { class: 'ymp-notetext' }, h('b', {}, nameOf(x.id)), h('span', { class: 'ymp-mut' }, rev && stars ? h('span', { class: 'ymp-stars', role: 'img', 'aria-label': `Оценка ${stars} из 5` }, '★'.repeat(stars), h('i', {}, '★'.repeat(Math.max(0, 5 - stars)))) : null, x.text || 'Без текста')),
+            h('span', { class: 'ymp-notetext' }, h('b', {}, nameOf(x.id)), h('span', { class: 'ymp-mut' }, rev && stars ? h('span', { class: 'ymp-stars', role: 'img', 'aria-label': T`Оценка ${stars} из 5` }, '★'.repeat(stars), h('i', {}, '★'.repeat(Math.max(0, 5 - stars)))) : null, rev && x.text ? document.createTextNode(x.text) : x.text || T('Без текста'))),
             h('span', { class: 'ymp-mut ymp-notetime' }, clock.format(x.at)));
           const head = when !== last ? h('div', { class: 'ymp-noteday' }, when) : null;
           last = when;
           return head ? [head, row] : [row];
-        }) : h('p', { class: 'ymp-mut ymp-feednone' }, all.length ? 'Здесь ничего нет' : 'Пока ничего нового'))];
+        }) : h('p', { class: 'ymp-mut ymp-feednone' }, all.length ? T('Здесь ничего нет') : T('Пока ничего нового')))];
     });
     if (!n.ympTap) {
       n.ympTap = true;
@@ -961,7 +961,7 @@
       n.addEventListener('beforetoggle', (e) => { if (e.newState === 'open' && (kindNow || gameNow)) { kindNow = gameNow = ''; bell(k); } });
       n.addEventListener('toggle', (e) => { seenAll(); if (e.newState !== 'open') { glow.clear(); k.again(); } });
     }
-    k.pop('ymp-bellgame', 'Игра', JSON.stringify([gameNow, games]), 'left', (box) => [['', 'Все игры'], ...games].map(([id, title]) => btn({ class: 'ymp-opt', 'aria-pressed': String(gameNow === id), 'data-k': 'bg' + id, onclick: () => { box.hidePopover(); pick(() => { gameNow = id; }); } }, h('span', {}, title))));
+    k.pop('ymp-bellgame', T('Игра'), JSON.stringify([gameNow, games]), 'left', (box) => [['', T('Все игры')], ...games].map(([id, title]) => btn({ class: 'ymp-opt', 'aria-pressed': String(gameNow === id), 'data-k': 'bg' + id, onclick: () => { box.hidePopover(); pick(() => { gameNow = id; }); } }, h('span', {}, title))));
   }
   // Кнопка в начале строки, левее статусов. В меню, как в фильтрах магазинов: ничего не отмечено — видно всё, отмечено — видно только отмеченное.
   // Общая строка статусов остаётся простым переключателем, редкий «Архив» (раньше «Сняты с публикации») живёт только в меню.
@@ -973,7 +973,7 @@
     const segs = [...bar.querySelectorAll('input[type=radio]')].map((el) => ({ el, v: el.value, box: el.closest('label'), name: el.closest('label')?.textContent.trim() || '' }));
     const one = segs.filter((x) => x.v), gone = one.find((x) => /снят|архив|unpublish|withdrawn|archiv/i.test(x.name)), cur = segs.find((x) => x.el.checked)?.v ?? '', away = !!gone && cur === gone.v;
     const broken = [...rows.keys()].filter(needs).length;
-    const lately = Date.now() - told.at < 6e5; if (one.length) { if (!lately || mix) everyone(); one.splice(gone ? one.indexOf(gone) : one.length, 0, { v: FIX, name: 'Нужны исправления' }); }
+    const lately = Date.now() - told.at < 6e5; if (one.length) { if (!lately || mix) everyone(); one.splice(gone ? one.indexOf(gone) : one.length, 0, { v: FIX, name: T('Нужны исправления') }); }
     if (one.length) stat = { all: one.map((x) => x.v), away: gone?.v ?? null };      // пока список грузится, кнопок ещё нет: помним прежние
     gone?.box.setAttribute('data-ymp-off', '');
     bar.toggleAttribute('data-ymp-mix', !!mix);
@@ -992,8 +992,8 @@
     const keys = blocked ? [] : Object.keys(SHOW), count = Object.fromEntries(keys.map((k) => [k, all.filter((id) => items(id, k).length).length])), ready = all.every(known), fail = !ready && Date.now() < own.halt;
     const active = !!(mix || away || must.size), names = [...(mix || away ? one.filter((x) => on.includes(x.v)).map((x) => x.name) : []), ...keys.filter((k) => must.has(k)).map((k) => SHOW[k])];
     const past = !active && kit.st.pick && !plain(kit.st.pick) ? [...kit.st.pick.st.map((v) => called.get(v)), ...kit.st.pick.run.map((k) => SHOW[k])].filter(Boolean).join(', ') : '';
-    const tap = kit.place(row, '.ymp-only', '', () => btn({ class: 'ymp ymp-only', 'data-k': 'only', popovertarget: 'ymp-only', 'aria-label': 'Фильтр' }, NAV.icon(FUNNEL), 'Фильтр'), (n) => bar.before(n));
-    for (const [k, v] of [['title', active ? 'Показаны: ' + names.join(', ') : past ? 'Вернуть: ' + past : 'Какие игры показывать'], ['aria-pressed', String(active)]]) if (tap.getAttribute(k) !== v) tap.setAttribute(k, v);
+    const tap = kit.place(row, '.ymp-only', '', () => btn({ class: 'ymp ymp-only', 'data-k': 'only', popovertarget: 'ymp-only', 'aria-label': T('Фильтр') }, NAV.icon(FUNNEL), T('Фильтр')), (n) => bar.before(n));
+    for (const [k, v] of [['title', active ? T('Показаны: ') + names.join(', ') : past ? T('Вернуть: ') + past : T('Какие игры показывать')], ['aria-pressed', String(active)]]) if (tap.getAttribute(k) !== v) tap.setAttribute(k, v);
     const line = (k, name, yes, off, n, toggle) => btn({ class: 'ymp-opt', role: 'checkbox', 'aria-checked': String(yes), 'data-k': 'o' + k, disabled: off, onclick: toggle }, h('span', { class: 'ymp-tick' }, NAV.icon(TICK)), name, n === null ? null : h('span', { class: 'ymp-mut' }, n));
     where();
     const open = !!document.getElementById('ymp-only')?.matches(':popover-open');
@@ -1010,12 +1010,12 @@
     mark(tap, 'ympD', digits(told[''] ?? sum.of['']));
     if (much !== undefined) mark(tap, 'ympN', String(much));
     mark(tap, 'ympDot', much === undefined ? '0' : '1');
-    pop('ymp-only', 'Какие игры показывать', [JSON.stringify([count, sum]), open, broken, [...must], on, one.map((x) => x.name), ready, fail, active, blocked].join('|'), 'left', () => [
-      h('div', { class: 'ymp-found', role: 'status' }, h('b', {}, sum.now ?? '…'), sum.all === null ? null : `из ${sum.all} ${C.plural(sum.all, 'игры', 'игр', 'игр')}`),
-      ...(one.length ? [h('span', { class: 'ymp-setname' }, 'Статус'), ...one.filter((x) => x.v !== FIX || (!blocked && (broken || sum.of[FIX] || on.includes(FIX)))).map((x) => line('s' + x.v, x.name, on.includes(x.v), false, some(x.v), () => { set(blocked ? [x.v] : stat.all.filter((v) => (v === x.v ? !on.includes(v) : on.includes(v)))); remember(); }))] : []),
-      ...(keys.length ? [h('span', { class: 'ymp-setname' }, 'Где сейчас идёт'), ...keys.map((k) => line(k, SHOW[k], must.has(k), !count[k] && !must.has(k), count[k] || ready ? count[k] : fail ? '—' : '…', () => { must.delete(k) || must.add(k); kit.again(); remember(); }))] : []),
-      ...(fail ? [btn({ class: 'ymp-opt', 'data-k': 'oagain', onclick: () => { own.halt = 0; kit.again(); } }, 'Загрузилось не всё, повторить')] : []),
-      btn({ class: 'ymp-opt ymp-clear', 'data-k': 'oclear', disabled: !active, onclick: () => { must.clear(); set(usual ? [usual] : []); kit.set({ pick: null }); } }, 'Сбросить')]);
+    pop('ymp-only', T('Какие игры показывать'), [JSON.stringify([count, sum]), open, broken, [...must], on, one.map((x) => x.name), ready, fail, active, blocked].join('|'), 'left', () => [
+      h('div', { class: 'ymp-found', role: 'status' }, h('b', {}, sum.now ?? '…'), sum.all === null ? null : T`из ${sum.all} ${C.plural(sum.all, T('игры'), T('игр'), T('игр'))}`),
+      ...(one.length ? [h('span', { class: 'ymp-setname' }, T('Статус')), ...one.filter((x) => x.v !== FIX || (!blocked && (broken || sum.of[FIX] || on.includes(FIX)))).map((x) => line('s' + x.v, x.name, on.includes(x.v), false, some(x.v), () => { set(blocked ? [x.v] : stat.all.filter((v) => (v === x.v ? !on.includes(v) : on.includes(v)))); remember(); }))] : []),
+      ...(keys.length ? [h('span', { class: 'ymp-setname' }, T('Где сейчас идёт')), ...keys.map((k) => line(k, SHOW[k], must.has(k), !count[k] && !must.has(k), count[k] || ready ? count[k] : fail ? '—' : '…', () => { must.delete(k) || must.add(k); kit.again(); remember(); }))] : []),
+      ...(fail ? [btn({ class: 'ymp-opt', 'data-k': 'oagain', onclick: () => { own.halt = 0; kit.again(); } }, T('Загрузилось не всё, повторить'))] : []),
+      btn({ class: 'ymp-opt ymp-clear', 'data-k': 'oclear', disabled: !active, onclick: () => { must.clear(); set(usual ? [usual] : []); kit.set({ pick: null }); } }, T('Сбросить'))]);
     const menu = document.getElementById('ymp-only');
     if (!menu.ympTap) { menu.ympTap = true; menu.addEventListener('toggle', (e) => { if (e.newState === 'open') { sorted(); revive(); again(); } }); }
   }
@@ -1023,8 +1023,8 @@
   // ---------- тесты для отметок на графиках ----------
   async function tests(id) {
     const ask = (k) => get(KINDS[k].api, { game: id, ...KINDS[k].ask }).then((j) => list(j.experiments)).catch(() => []), [media, build] = await Promise.all([ask('media'), ask('build')]);
-    return [...media.filter((e) => e.started).map((e) => ({ start: iso(e.started), end: iso(e.stopped), label: 'A/B-тест креативов' })),
-      ...build.filter((e) => e.created && !DRAFT.test(e.status)).map((e) => ({ start: iso(e.created), end: '', label: `Создан A/B-тест сборки${e.title ? ` «${e.title}»` : ''}` }))].filter((e) => e.start);
+    return [...media.filter((e) => e.started).map((e) => ({ start: iso(e.started), end: iso(e.stopped), label: T('A/B-тест креативов') })),
+      ...build.filter((e) => e.created && !DRAFT.test(e.status)).map((e) => ({ start: iso(e.created), end: '', label: T`Создан A/B-тест сборки${e.title ? ` «${e.title}»` : ''}` }))].filter((e) => e.start);
   }
 
   Object.defineProperty(window, '__ympTable', { value: { sync, bell, seen, wire, tests, reviews, plus, newRev, wants: (id) => shown(id) }, configurable: true });

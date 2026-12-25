@@ -4,11 +4,11 @@
 (function () {
   'use strict';
   if (window.__ympOn) return;
-  const NAV = window.__ympNav, TABLE = window.__ympTable, C = window.__ympCore, nativeFetch = window.fetch;
+  const T = window.__ympT, NAV = window.__ympNav, TABLE = window.__ympTable, C = window.__ympCore, nativeFetch = window.fetch;
   const GEAR = 'M7.2 2h1.6a.2.2 0 0 1 .2.2c0 1.8 2 2.94 3.52 2.03a.2.2 0 0 1 .27.08l.8 1.38a.2.2 0 0 1-.07.27c-1.57.91-1.57 3.17 0 4.08a.2.2 0 0 1 .07.27l-.8 1.38a.2.2 0 0 1-.27.08C10.96 10.86 9 12 9 13.8a.2.2 0 0 1-.2.2H7.2a.2.2 0 0 1-.2-.2c0-1.8-2-2.94-3.52-2.03a.2.2 0 0 1-.27-.08l-.8-1.38a.2.2 0 0 1 .07-.27c1.57-.91 1.57-3.17 0-4.08a.2.2 0 0 1-.07-.27l.8-1.38a.2.2 0 0 1 .27-.08C5.04 5.14 7 4 7 2.2c0-.11.09-.2.2-.2ZM8 9.9a1.9 1.9 0 1 0 0-3.8 1.9 1.9 0 0 0 0 3.8Z';
   const EYE = 'M1.5 8S3.8 3.5 8 3.5 14.5 8 14.5 8 12.2 12.5 8 12.5 1.5 8 1.5 8ZM8 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z', EYE_OFF = EYE + 'M2.5 13.5l11-11';
-  const SPANS = [[1, 'Месяц'], [3, '3 месяца'], [12, 'Год']];
-  const DAYS = [[1, 'Последний день'], [7, '7 дней'], [14, '14 дней'], [30, '30 дней'], [90, '90 дней'], ['month', 'Этот месяц'], ['last', 'Прошлый месяц']];
+  const SPANS = [[1, T('Месяц')], [3, T('3 месяца')], [12, T('Год')]];
+  const DAYS = [[1, T('Последний день')], [7, T('7 дней')], [14, T('14 дней')], [30, T('30 дней')], [90, T('90 дней')], ['month', T('Этот месяц')], ['last', T('Прошлый месяц')]];
   const NB = '\u00a0', MASK = '•••';
   let kit = null, h, btn;
 
@@ -213,7 +213,7 @@
     if (w.from > w.to) w.from = w.to;
     return w;
   }
-  const dayName = (w) => { const v = kit.st.days; return w?.month ? C.monthWord(w.month) : typeof v === 'number' && v > 1 ? v + ' дней' : w ? C.range(w.from, w.to) : 'день'; };
+  const dayName = (w) => { const v = kit.st.days; return w?.month ? C.monthWord(w.month) : typeof v === 'number' && v > 1 ? v + T(' дней') : w ? C.range(w.from, w.to) : T('день'); };
   function dayView() {
     const w = spanDays(), out = { days: true, w, name: dayName(w), wait: true, total: 0, ads: 0, iap: 0, games: new Map(), by: {}, lost: 0 };
     if (!w) return out;
@@ -238,17 +238,17 @@
     return out;
   }
   const dayNote = (s) => {
-    if (kit.st.hide) return 'Суммы скрыты';
-    if (s.lost) return ['Часть игр не ответила, сумма неполная. ', btn({ class: 'ymp-link', 'data-k': 'dagain', onclick: () => { hist?.miss.clear(); kit.again(); } }, 'Повторить')];
-    if (!s.before) return s.soon ? 'Сравниваю с прошлым…' : '';
+    if (kit.st.hide) return T('Суммы скрыты');
+    if (s.lost) return [T('Часть игр не ответила, сумма неполная. '), btn({ class: 'ymp-link', 'data-k': 'dagain', onclick: () => { hist?.miss.clear(); kit.again(); } }, T('Повторить'))];
+    if (!s.before) return s.soon ? T('Сравниваю с прошлым…') : '';
     const k = s.total / s.before - 1, r = Math.round(Math.abs(k) * 100);
-    return [h('span', { class: 'ymp-d', 'data-tone': r ? Math.sign(k) : 0 }, r ? (k > 0 ? '+' : '−') + nf.format(r) + '%' : 'столько же'), ` к ${C.range(s.old.from, s.old.to)}, было ${rub(s.before)}`];
+    return [h('span', { class: 'ymp-d', 'data-tone': r ? Math.sign(k) : 0 }, r ? (k > 0 ? '+' : '−') + nf.format(r) + '%' : T('столько же')), T` к ${C.range(s.old.from, s.old.to)}, было ${rub(s.before)}`];
   };
   // столбик на каждый день, под курсором день и его суммы
   function dayBars(s) {
     if (!s.w || s.wait) return h('div', { class: 'ymp-days', 'aria-hidden': 'true' }, h('span', { class: 'ymp-bone plot' }));
     const ds = C.dayList(s.start, s.w.to), sum = (d) => (s.by[d] ? s.by[d][0] + s.by[d][1] : 0), max = Math.max(1, ...ds.map(sum)), n = ds.length, step = Math.max(1, Math.ceil(n / 10)), hide = kit.st.hide, few = n <= 14;
-    const tip = h('div', { class: 'ymp-tip', hidden: true }), box = h('div', { class: 'ymp-days', tabindex: 0, role: 'img', 'data-k': 'dchart', 'data-few': few, 'aria-label': `Доход по дням, ${C.range(s.w.from, s.w.to)}: ${rub(s.total)}. Стрелками влево и вправо можно читать дни.` },
+    const tip = h('div', { class: 'ymp-tip', hidden: true }), box = h('div', { class: 'ymp-days', tabindex: 0, role: 'img', 'data-k': 'dchart', 'data-few': few, 'aria-label': T`Доход по дням, ${C.range(s.w.from, s.w.to)}: ${rub(s.total)}. Стрелками влево и вправо можно читать дни.` },
       ds.map((d, i) => { const v = sum(d), bar = h('i'); bar.style.height = hide ? '3px' : `max(${v ? 3 : 1}px, ${((v / max) * 100).toFixed(1)}%)`;
         return h('span', { class: 'ymp-day', 'data-on': d >= s.w.from }, h('span', { class: 'ymp-col' }, few ? h('span', { class: 'ymp-mval' }, hide ? '' : big1(v)) : null, bar), h('span', { class: 'ymp-mname' }, (n - 1 - i) % step ? '' : h('span', {}, dm(d)))); }), tip);
     let at = -1;
@@ -259,7 +259,7 @@
       if (i < 0) return;
       const d = ds[i], [ad, buy] = s.by[d] || [0, 0], c = cols[i], line = (t, v) => h('div', { class: 'ymp-tr' }, h('span', { class: 'ymp-mut' }, t), h('b', {}, rub(v)));
       c.setAttribute('data-now', '');
-      tip.replaceChildren(h('div', { class: 'ymp-mut' }, C.fullDate(d)), h('b', {}, rub(ad + buy)), ...(hide ? [] : [line('Реклама', ad), line('Покупки', buy)]));
+      tip.replaceChildren(h('div', { class: 'ymp-mut' }, C.fullDate(d)), h('b', {}, rub(ad + buy)), ...(hide ? [] : [line(T('Реклама'), ad), line(T('Покупки'), buy)]));
       const x = c.offsetLeft + c.offsetWidth / 2, right = x > box.clientWidth / 2;
       tip.style.left = right ? 'auto' : x + 14 + 'px'; tip.style.right = right ? box.clientWidth - x + 14 + 'px' : 'auto';
     };
@@ -274,15 +274,15 @@
     if (!document.querySelector('.ymp-year [popovertarget="ymp-days"]')) { document.getElementById('ymp-days')?.remove(); return; }
     const { st, set } = kit, own = typeof st.days === 'object', D = money.days?.day === today() ? money.days : null, end = (D && lastDay(D)) || back(today(), 1), min = money.list[money.list.length - 1] + '-01', w = (st.daily && spanDays()) || { from: back(end, 29), to: end };
     const hint = (id) => (typeof id === 'string' ? C.monthWord(C.monthSpan(id, end).from) : id === 1 ? dm(end) : null);
-    kit.pop('ymp-days', 'Доход по дням', [st.daily, JSON.stringify(st.days), end, min].join('|'), 'right', (n) => {
+    kit.pop('ymp-days', T('Доход по дням'), [st.daily, JSON.stringify(st.days), end, min].join('|'), 'right', (n) => {
       const put = (v) => { n.hidePopover(); set({ daily: true, days: v }); };
       const field = (k, name, v) => { const i = h('input', { type: 'date', 'data-k': 'dd' + k, 'aria-label': name, min, max: end }); i.value = v; i.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') apply(); }); return i; };
-      const a = field('a', 'С какого дня', w.from), b = field('b', 'По какой день', w.to);
+      const a = field('a', T('С какого дня'), w.from), b = field('b', T('По какой день'), w.to);
       const apply = () => { if (!a.value || !b.value) return; const [from, to] = [a.value, b.value].sort(); put({ from: from < min ? min : from, to: to > end ? end : to }); };
       return [...DAYS.map(([id, name]) => btn({ class: 'ymp-opt', 'aria-pressed': String(!!st.daily && st.days === id), 'data-k': 'dy' + id, onclick: () => put(id) }, name, hint(id) ? h('span', { class: 'ymp-mut' }, hint(id)) : null)),
-        h('span', { class: 'ymp-setname' }, 'Свой период'),
+        h('span', { class: 'ymp-setname' }, T('Свой период')),
         h('div', { class: 'ymp-dates' }, a, h('span', { class: 'ymp-mut' }, '–'), b),
-        h('div', { class: 'ymp-packrow' }, btn({ class: 'ymp-packsave', 'data-k': 'dyok', onclick: apply }, own && st.daily ? 'Изменить' : 'Показать'))];
+        h('div', { class: 'ymp-packrow' }, btn({ class: 'ymp-packsave', 'data-k': 'dyok', onclick: apply }, own && st.daily ? T('Изменить') : T('Показать')))];
     });
   }
 
@@ -300,21 +300,21 @@
     if (!d && !money.asking && !money.busy.size) return null;
     const now = today(), end = d ? (d.ad === now ? now : lastDay(d)) : now;
     if (!end) return null;
-    const one = (day, hint) => { const v = d?.sum[day], name = !d ? 'По дням' : day === now ? 'Сегодня' : day === back(now, 1) ? 'Вчера' : dm(day); return h('span', { title: v === undefined && d ? 'В этот день дохода не было' : hint + (d?.lost ? '. Часть игр не ответила, сумма неполная' : '') }, name + ' ', !d ? h('span', { class: 'ymp-bone w0' }) : h('b', {}, v === undefined ? '—' : rub(v))); };
-    return h('div', { class: 'ymp-mparts ymp-mdays' }, one(end, end === now ? 'Все игры, с начала дня. Число ещё растёт' : 'Все игры. Последний день, который консоль уже посчитала'), d ? one(back(end, 1), 'Все игры, днём раньше') : null);
+    const one = (day, hint) => { const v = d?.sum[day], name = !d ? T('По дням') : day === now ? T('Сегодня') : day === back(now, 1) ? T('Вчера') : dm(day); return h('span', { title: v === undefined && d ? T('В этот день дохода не было') : hint + (d?.lost ? T('. Часть игр не ответила, сумма неполная') : '') }, name + ' ', !d ? h('span', { class: 'ymp-bone w0' }) : h('b', {}, v === undefined ? '—' : rub(v))); };
+    return h('div', { class: 'ymp-mparts ymp-mdays' }, one(end, end === now ? T('Все игры, с начала дня. Число ещё растёт') : T('Все игры. Последний день, который консоль уже посчитала')), d ? one(back(end, 1), T('Все игры, днём раньше')) : null);
   }
 
   // ---------- числа и месяцы ----------
-  const nf = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 });
-  const rub = (v) => (kit.st.hide ? MASK : v > 0 && v < 1 ? 'меньше 1' : nf.format(v)) + NB + '₽';
+  const nf = T.nf({ maximumFractionDigits: 0 });
+  const rub = (v) => (kit.st.hide ? MASK : v > 0 && v < 1 ? T('меньше 1') : nf.format(v)) + NB + '₽';
   const date = (p) => new Date(p + '-01T00:00:00Z');
-  const names = (o) => { const f = new Intl.DateTimeFormat('ru-RU', { ...o, timeZone: 'UTC' }); return (p) => f.format(date(p)).replace(/\sг\.$/, '').replace('.', ''); };
+  const names = (o) => { const f = T.df({ ...o, timeZone: 'UTC' }); return (p) => f.format(date(p)).replace(/\sг\.$/, '').replace('.', ''); };
   const long = names({ month: 'long' }), short = names({ month: 'short' });
   const full = (p) => long(p) + NB + p.slice(0, 4);
-  const TO = ['январю', 'февралю', 'марту', 'апрелю', 'маю', 'июню', 'июлю', 'августу', 'сентябрю', 'октябрю', 'ноябрю', 'декабрю'];
-  const OF = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+  const TO = [T('январю'), T('февралю'), T('марту'), T('апрелю'), T('маю'), T('июню'), T('июлю'), T('августу'), T('сентябрю'), T('октябрю'), T('ноябрю'), T('декабрю')];
+  const OF = [T('января'), T('февраля'), T('марта'), T('апреля'), T('мая'), T('июня'), T('июля'), T('августа'), T('сентября'), T('октября'), T('ноября'), T('декабря')];
   const thisMonth = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Moscow', year: 'numeric', month: '2-digit' }).format(new Date());
-  const big = new Intl.NumberFormat('ru-RU', { notation: 'compact', maximumFractionDigits: 1 });
+  const big = T.nf({ notation: 'compact', maximumFractionDigits: 1 });
   function chosen() {
     const { list } = money, n = kit.st.span;
     if (n > 1) return list.slice(0, n);
@@ -330,23 +330,23 @@
   }
 
   // ---------- панель дохода ----------
-  const eye = () => { const off = kit.st.hide, name = off ? 'Показать доход' : 'Скрыть доход';
-    return btn({ class: 'ymp-icon ymp-eye', 'aria-label': name, title: off ? name : name + ', например для снимка экрана', 'data-k': 'eye', onclick: () => kit.set({ hide: !off }) }, NAV.icon(off ? EYE_OFF : EYE)); };
+  const eye = () => { const off = kit.st.hide, name = off ? T('Показать доход') : T('Скрыть доход');
+    return btn({ class: 'ymp-icon ymp-eye', 'aria-label': name, title: off ? name : name + T(', например для снимка экрана'), 'data-k': 'eye', onclick: () => kit.set({ hide: !off }) }, NAV.icon(off ? EYE_OFF : EYE)); };
   const barsOf = () => { const list = [...money.list].reverse(), max = Math.max(1, ...list.map((p) => money.by.get(p)?.total || 0)); return list.map((p) => ({ p, g: money.by.get(p), part: kit.st.hide ? 0 : (money.by.get(p)?.total || 0) / max })); };
   // свёрнутый вид: стоит справа в строке с фильтрами, вместо подписи к кнопке крошечный график по месяцам
   function chip(ps, s) {
     const { st, set } = kit, turn = () => set({ months: !st.months });
-    const box = h('div', { class: 'ymp ymp-money', role: 'group', 'aria-label': 'Доход' });
+    const box = h('div', { class: 'ymp ymp-money', role: 'group', 'aria-label': T('Доход') });
     if (money.state !== 'ready') {
-      box.append(...(money.state === 'fail' ? [h('span', { class: 'ymp-mut' }, 'Доход не загрузился'), btn({ class: 'ymp-link', 'data-k': 'again', onclick: () => { load(); kit.again(); } }, 'Повторить')] : [h('span', { class: 'ymp-mut' }, 'Доход'), h('span', { class: 'ymp-bone w1' })]));
+      box.append(...(money.state === 'fail' ? [h('span', { class: 'ymp-mut' }, T('Доход не загрузился')), btn({ class: 'ymp-link', 'data-k': 'again', onclick: () => { load(); kit.again(); } }, T('Повторить'))] : [h('span', { class: 'ymp-mut' }, T('Доход')), h('span', { class: 'ymp-bone w1' })]));
       return box;
     }
-    const p = ps[0], when = s.days ? s.name : ps.length > 3 ? 'год' : ps.length > 1 ? '3 месяца' : p.slice(0, 4) === money.list[0].slice(0, 4) ? long(p) : full(p);
+    const p = ps[0], when = s.days ? s.name : ps.length > 3 ? T('год') : ps.length > 1 ? T('3 месяца') : p.slice(0, 4) === money.list[0].slice(0, 4) ? long(p) : full(p);
     const none = !s.wait && !s.days && s.lost === ps.length;
     const mini = kit.s('svg', { class: 'ymp-mini', width: 63, height: 18, 'aria-hidden': 'true' }, (s.days ? dayMini(s) : barsOf()).slice(-13).map((x, i) => { const y = Math.max(3, Math.round(x.part * 18)); return kit.s('rect', { x: i * 5, y: 18 - y, width: 3, height: y, rx: 1, class: x.on ?? ps.includes(x.p) ? 'on' : null }); }));
-    box.append(h('span', { class: 'ymp-mut' }, 'Доход за ' + when),
-      h('b', { class: 'ymp-sum', title: !s.lost ? null : s.days ? 'Часть игр не ответила' : 'Консоль отдала не все месяцы' }, s.wait ? h('span', { class: 'ymp-bone w1' }) : none ? '—' : rub(s.total)), eye(), ...(s.lost && !none ? [h('span', { class: 'ymp-mut' }, 'неполный')] : money.stuck ? [h('span', { class: 'ymp-mut', title: 'Консоль сейчас не отвечает, показана сумма с прошлого раза' }, 'не обновлён')] : []),
-      btn({ class: 'ymp-fold', 'aria-expanded': String(st.months), 'aria-label': 'Доход по месяцам', title: 'По месяцам', 'data-k': 'fold', onclick: turn }, mini, NAV.icon('M3.5 6 8 10.5 12.5 6')));
+    box.append(h('span', { class: 'ymp-mut' }, T('Доход за ') + when),
+      h('b', { class: 'ymp-sum', title: !s.lost ? null : s.days ? T('Часть игр не ответила') : T('Консоль отдала не все месяцы') }, s.wait ? h('span', { class: 'ymp-bone w1' }) : none ? '—' : rub(s.total)), eye(), ...(s.lost && !none ? [h('span', { class: 'ymp-mut' }, T('неполный'))] : money.stuck ? [h('span', { class: 'ymp-mut', title: T('Консоль сейчас не отвечает, показана сумма с прошлого раза') }, T('не обновлён'))] : []),
+      btn({ class: 'ymp-fold', 'aria-expanded': String(st.months), 'aria-label': T('Доход по месяцам'), title: T('По месяцам'), 'data-k': 'fold', onclick: turn }, mini, NAV.icon('M3.5 6 8 10.5 12.5 6')));
     box.addEventListener('click', (e) => { if (!e.target.closest('button')) turn(); });
     return box;
   }
@@ -354,44 +354,44 @@
   // строка под суммой: плюс или минус к прошлому месяцу. Незаконченный месяц с целым не сравниваем, показываем долю
   function note(ps, s) {
     const { list, by } = money, p = ps[0], now = thisMonth();
-    if (kit.st.hide) return 'Суммы скрыты';
-    if (s.lost) return 'Консоль отдала не все месяцы, сумма неполная';
+    if (kit.st.hide) return T('Суммы скрыты');
+    if (s.lost) return T('Консоль отдала не все месяцы, сумма неполная');
     if (ps.length > 1) {
       const done = ps.filter((x) => x !== now), avg = done.reduce((a, x) => a + (by.get(x)?.total || 0), 0) / (done.length || 1);
-      return `В среднем ${rub(avg)} в месяц` + (done.length < ps.length ? `, не считая ${OF[date(now).getUTCMonth()]}` : '');
+      return T`В среднем ${rub(avg)} в месяц` + (done.length < ps.length ? T`, не считая ${OF[date(now).getUTCMonth()]}` : '');
     }
     const q = list[list.indexOf(p) + 1], old = q && by.get(q);
-    if (!old?.total) return p === now ? 'Месяц ещё идёт' : '';
+    if (!old?.total) return p === now ? T('Месяц ещё идёт') : '';
     const k = s.total / old.total, r = Math.round(Math.abs(k - 1) * 100);
-    if (p === now) return `Месяц ещё идёт, пока ${nf.format(k * 100)}% от ${OF[date(q).getUTCMonth()]}`;
-    return [h('span', { class: 'ymp-d', 'data-tone': r ? Math.sign(k - 1) : 0 }, r ? (k > 1 ? '+' : '−') + nf.format(r) + '%' : 'столько же'), ` к ${TO[date(q).getUTCMonth()]}, было ${rub(old.total)}`];
+    if (p === now) return T`Месяц ещё идёт, пока ${nf.format(k * 100)}% от ${OF[date(q).getUTCMonth()]}`;
+    return [h('span', { class: 'ymp-d', 'data-tone': r ? Math.sign(k - 1) : 0 }, r ? (k > 1 ? '+' : '−') + nf.format(r) + '%' : T('столько же')), T` к ${TO[date(q).getUTCMonth()]}, было ${rub(old.total)}`];
   }
   // раскрытый вид: выбранный месяц подробно и все месяцы столбиками; выбор действует и на список игр ниже
   function months(ps, s) {
     const { st, set, seg } = kit, at = money.list.indexOf(ps[0]), end = ps[ps.length - 1];
     const step = (d, name, path) => btn({ class: 'ymp-icon', 'aria-label': name, title: name, 'data-k': 'st' + d, disabled: !money.list[at + d], onclick: () => { pick = money.list[at + d]; kit.again(); } }, NAV.icon(path));
-    const pickDays = btn({ class: 'ymp-more-p', 'aria-pressed': String(!!s.days), 'data-k': 'spdays', popovertarget: 'ymp-days', title: 'Доход по дням' }, s.days ? (typeof st.days === 'object' ? 'Свой период' : DAYS.find((x) => x[0] === st.days)[1]) : 'По дням', NAV.icon('M4.5 6.5 8 10l3.5-3.5')), spans = seg('Период', SPANS, (v) => !s.days && st.span === v, 'sp', (v) => { pick = null; set({ span: v, daily: false }); });
+    const pickDays = btn({ class: 'ymp-more-p', 'aria-pressed': String(!!s.days), 'data-k': 'spdays', popovertarget: 'ymp-days', title: T('Доход по дням') }, s.days ? (typeof st.days === 'object' ? T('Свой период') : DAYS.find((x) => x[0] === st.days)[1]) : T('По дням'), NAV.icon('M4.5 6.5 8 10l3.5-3.5')), spans = seg(T('Период'), SPANS, (v) => !s.days && st.span === v, 'sp', (v) => { pick = null; set({ span: v, daily: false }); });
     spans.append(pickDays);
     const title = s.days ? s.name : ps.length > 1 ? `${ps[0].slice(0, 4) === end.slice(0, 4) ? long(end) : full(end)} – ${full(ps[0])}` : full(ps[0]);
-    return h('section', { class: 'ymp ymp-card ymp-year', 'aria-label': 'Доход по месяцам' },
-      h('div', { class: 'ymp-mwhen' }, h('span', {}, 'Доход за ' + title), s.days || ps.length > 1 ? null : [step(1, 'Предыдущий месяц', 'M10 3.5 5.5 8l4.5 4.5'), step(-1, 'Следующий месяц', 'M6 3.5 10.5 8 6 12.5')]),
-      h('div', { class: 'ymp-mhead' }, btn({ class: 'ymp-link', 'data-k': 'fin', onclick: () => document.querySelector('[data-qa="nav-finance"]')?.click() }, 'Документы и выгрузка'),
+    return h('section', { class: 'ymp ymp-card ymp-year', 'aria-label': T('Доход по месяцам') },
+      h('div', { class: 'ymp-mwhen' }, h('span', {}, T('Доход за ') + title), s.days || ps.length > 1 ? null : [step(1, T('Предыдущий месяц'), 'M10 3.5 5.5 8l4.5 4.5'), step(-1, T('Следующий месяц'), 'M6 3.5 10.5 8 6 12.5')]),
+      h('div', { class: 'ymp-mhead' }, btn({ class: 'ymp-link', 'data-k': 'fin', onclick: () => document.querySelector('[data-qa="nav-finance"]')?.click() }, T('Документы и выгрузка')),
         spans),
       h('div', { class: 'ymp-msum' },
         h('div', { class: 'ymp-mbig' }, s.wait ? h('span', { class: 'ymp-bone w2' }) : !s.days && s.lost === ps.length ? '—' : rub(s.total)),
-        h('p', {}, s.wait ? (s.days ? 'Загружаю дни…' + (s.left ? ` ${s.left}%` : '') : 'Загружаю остальные месяцы…') : s.days ? dayNote(s) : note(ps, s)),
-        h('div', { class: 'ymp-mparts' }, s.wait ? null : [h('span', {}, 'Реклама ', h('b', {}, rub(s.ads))), h('span', {}, 'Покупки ', h('b', {}, rub(s.iap)))]),
+        h('p', {}, s.wait ? (s.days ? T('Загружаю дни…') + (s.left ? ` ${s.left}%` : '') : T('Загружаю остальные месяцы…')) : s.days ? dayNote(s) : note(ps, s)),
+        h('div', { class: 'ymp-mparts' }, s.wait ? null : [h('span', {}, T('Реклама '), h('b', {}, rub(s.ads))), h('span', {}, T('Покупки '), h('b', {}, rub(s.iap)))]),
         daysRow()),
       s.days ? dayBars(s) : h('div', { class: 'ymp-months' }, barsOf().map(({ p, g, part }, i) => {
         const bar = h('i'); bar.style.height = `max(3px, ${(part * 100).toFixed(1)}%)`;
-        return btn({ class: 'ymp-month', 'aria-pressed': String(ps.includes(p)), 'aria-label': `${full(p)}: ${g ? rub(g.total) : g === null ? 'консоль не ответила' : 'загружается'}`, title: g ? `Весь доход за ${full(p)}: ${rub(g.total)}` : null, 'data-k': 'm' + p, onclick: () => { if (g === null) money.by.delete(p); pick = p; set({ span: 1 }); } },
+        return btn({ class: 'ymp-month', 'aria-pressed': String(ps.includes(p)), 'aria-label': `${full(p)}: ${g ? rub(g.total) : g === null ? T('консоль не ответила') : T('загружается')}`, title: g ? T`Весь доход за ${full(p)}: ${rub(g.total)}` : null, 'data-k': 'm' + p, onclick: () => { if (g === null) money.by.delete(p); pick = p; set({ span: 1 }); } },
           h('span', { class: 'ymp-col' }, h('span', { class: 'ymp-mval' }, g ? (st.hide ? '' : g.total >= 1e6 ? big.format(g.total) : nf.format(g.total)) : g === null ? '—' : ''), bar),
           h('span', { class: 'ymp-mname' }, short(p)), h('span', { class: 'ymp-myear' }, !i || p.endsWith('-01') ? p.slice(0, 4) : ''));
       })));
   }
 
   // ---------- доход одной игры по месяцам: на её панели управления и в разделе «Монетизация» ----------
-  const IN = ['январе', 'феврале', 'марте', 'апреле', 'мае', 'июне', 'июле', 'августе', 'сентябре', 'октябре', 'ноябре', 'декабре'];
+  const IN = [T('январе'), T('феврале'), T('марте'), T('апреле'), T('мае'), T('июне'), T('июле'), T('августе'), T('сентябре'), T('октябре'), T('ноябре'), T('декабре')];
   const fresh = () => { if (sess && (!money.state || (money.state === 'ready' && Date.now() - money.at > 18e5))) load(); };
   let mine = {};                   // { game, p }: месяц, выбранный у этой игры
   // true: суммы есть или вот-вот придут; false: консоль их не отдаёт, показываем доход из метрик
@@ -410,20 +410,20 @@
     const v = of(p), was = q && of(q), running = p === thisMonth(), choose = (x) => { mine = { game, p: x }; if (by.get(x) === null) by.delete(x); kit.again(); };
     const step = (d, name, path) => btn({ class: 'ymp-icon', 'aria-label': name, title: name, 'data-k': 'es' + d, disabled: !list[i + d], onclick: () => choose(list[i + d]) }, NAV.icon(path));
     const r = v && was?.[0] ? v[0] / was[0] - 1 : null, whole = r === null ? 0 : Math.round(Math.abs(r) * 100);
-    const under = !v || !was?.[0] ? '' : running ? `в ${IN[date(q).getUTCMonth()]} ${rub(was[0])}`
-      : [kit.st.hide ? null : h('span', { class: 'ymp-d', 'data-tone': whole ? Math.sign(r) : 0 }, whole ? (r > 0 ? '+' : '−') + nf.format(whole) + '%' : 'столько же'), ` в ${IN[date(q).getUTCMonth()]} ${rub(was[0])}`];
+    const under = !v || !was?.[0] ? '' : running ? T`в ${IN[date(q).getUTCMonth()]} ${rub(was[0])}`
+      : [kit.st.hide ? null : h('span', { class: 'ymp-d', 'data-tone': whole ? Math.sign(r) : 0 }, whole ? (r > 0 ? '+' : '−') + nf.format(whole) + '%' : T('столько же')), T` в ${IN[date(q).getUTCMonth()]} ${rub(was[0])}`];
     const shown = [...list].reverse(), max = Math.max(1, ...shown.map((x) => of(x)?.[0] || 0));
     slot.classList.toggle('ymp-wide', !!large);
     slot.replaceChildren(
       h('div', { class: 'ymp-esum' },
-        h('div', { class: 'ymp-mwhen' }, h('span', {}, 'Доход за ' + (p.slice(0, 4) === list[0].slice(0, 4) ? long(p) : full(p))), step(1, 'Предыдущий месяц', 'M10 3.5 5.5 8l4.5 4.5'), step(-1, 'Следующий месяц', 'M6 3.5 10.5 8 6 12.5')),
+        h('div', { class: 'ymp-mwhen' }, h('span', {}, T('Доход за ') + (p.slice(0, 4) === list[0].slice(0, 4) ? long(p) : full(p))), step(1, T('Предыдущий месяц'), 'M10 3.5 5.5 8l4.5 4.5'), step(-1, T('Следующий месяц'), 'M6 3.5 10.5 8 6 12.5')),
         h('div', { class: 'ymp-ebig' }, v ? rub(v[0]) : v === null ? '—' : h('span', { class: 'ymp-bone w1' })),
-        h('p', { class: 'ymp-mut' }, v === null ? 'консоль не ответила' : under),
-        large && v?.length > 1 ? h('div', { class: 'ymp-mparts' }, h('span', {}, 'Реклама ', h('b', {}, rub(v[1]))), h('span', {}, 'Покупки ', h('b', {}, rub(v[2])))) : null),
+        h('p', { class: 'ymp-mut' }, v === null ? T('консоль не ответила') : under),
+        large && v?.length > 1 ? h('div', { class: 'ymp-mparts' }, h('span', {}, T('Реклама '), h('b', {}, rub(v[1]))), h('span', {}, T('Покупки '), h('b', {}, rub(v[2])))) : null),
       h('div', { class: 'ymp-months' }, shown.map((x, n) => {
         const g = of(x), bar = h('i'), part = kit.st.hide ? 0 : (g?.[0] || 0) / max;
         bar.style.height = `max(3px, ${(part * 100).toFixed(1)}%)`;
-        const text = g ? rub(g[0]) : g === null ? 'консоль не ответила' : 'загружается';
+        const text = g ? rub(g[0]) : g === null ? T('консоль не ответила') : T('загружается');
         return btn({ class: 'ymp-month', 'aria-pressed': String(x === p), 'aria-label': `${full(x)}: ${text}`, title: large ? null : `${full(x)}: ${text}`, 'data-k': 'e' + x, onclick: () => choose(x) },
           h('span', { class: 'ymp-col' }, large ? h('span', { class: 'ymp-mval' }, g && !kit.st.hide ? (g[0] >= 1e6 ? big.format(g[0]) : nf.format(g[0])) : '') : null, bar),
           h('span', { class: 'ymp-mname' }, large ? short(x) : short(x).slice(0, 1)),
@@ -433,14 +433,14 @@
   }
 
   // ---------- столбец дохода в списке игр: сам список собирает table.js ----------
-  const dm = (d) => new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(d + 'T00:00:00Z')).replace('.', '');
+  const dm = (d) => T.df({ day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(d + 'T00:00:00Z')).replace('.', '');
   const rise = (id) => { const w = week(id); return !w || w.none || (!w.now && !w.was) ? null : w.was ? w.now / w.was - 1 : Infinity; };
   function weekCell(id) {
     const w = week(id), r = rise(id);
-    if (!w) return h('span', { class: 'ymp-mut', title: money.asking || money.busy.size ? 'Загружается' : null }, '…');
-    if (r === null) return h('span', { class: 'ymp-mut', title: w.none ? 'Консоль не отдала доход по дням' : 'За две недели дохода не было' }, '—');
-    const p = Math.round(Math.abs(r) * 100), title = `${dm(w.from)} – ${dm(w.end)}: ${rub(w.now)}, неделей раньше ${rub(w.was)}`;
-    if (kit.st.hide) return h('span', { class: 'ymp-mut', title: 'Доход скрыт' }, MASK);
+    if (!w) return h('span', { class: 'ymp-mut', title: money.asking || money.busy.size ? T('Загружается') : null }, '…');
+    if (r === null) return h('span', { class: 'ymp-mut', title: w.none ? T('Консоль не отдала доход по дням') : T('За две недели дохода не было') }, '—');
+    const p = Math.round(Math.abs(r) * 100), title = T`${dm(w.from)} – ${dm(w.end)}: ${rub(w.now)}, неделей раньше ${rub(w.was)}`;
+    if (kit.st.hide) return h('span', { class: 'ymp-mut', title: T('Доход скрыт') }, MASK);
     return h('span', { class: 'ymp-d', 'data-tone': p ? Math.sign(r) : 0, title }, r === Infinity ? '+' + rub(w.now) : r >= 9.995 ? '×' + nf.format(r + 1) : p ? (r > 0 ? '+' : '−') + p + '%' : '0%');
   }
   function cells(s) {
@@ -449,7 +449,7 @@
       sum: s, week: weekCell, grow: rise, weekSum: (id) => week(id)?.now ?? null, weekWait: !money.days?.games, weekSig: (id) => [kit.st.hide, money.asking, money.days?.at, JSON.stringify(week(id))].join('|'), incomeSig: (id) => [hide, s.wait || [of(id), sum]].join('|'),
       income(id) {
         const v = s.wait ? null : of(id), part = v && sum ? (v / sum) * 100 : 0;
-        return v === null ? h('span', { class: 'ymp-mut' }, '…') : [h('span', { class: v ? 'ymp-inc-v' : 'ymp-mut' }, v || hide ? rub(v) : '—'), part && !hide ? h('span', { class: 'ymp-mut' }, part < 1 ? 'меньше 1%' : nf.format(part) + '%') : null];
+        return v === null ? h('span', { class: 'ymp-mut' }, '…') : [h('span', { class: v ? 'ymp-inc-v' : 'ymp-mut' }, v || hide ? rub(v) : '—'), part && !hide ? h('span', { class: 'ymp-mut' }, part < 1 ? T('меньше 1%') : nf.format(part) + '%') : null];
       }
     };
   }
@@ -463,7 +463,7 @@
     const dark = body.classList.contains('g-root_theme_dark');
     const me = bar.querySelector('[data-qa="account-menu"]'), own = me?.parentElement === bar;
     let b = document.querySelector('.ymp-gear');
-    if (!b) b = btn({ class: 'ymp ymp-icon ymp-gear', 'aria-label': 'Настройки', title: 'Настройки: тема, оформление, доход', 'data-k': 'gear', popovertarget: 'ymp-pop' }, NAV.icon(GEAR));
+    if (!b) b = btn({ class: 'ymp ymp-icon ymp-gear', 'aria-label': T('Настройки'), title: T('Настройки: тема, оформление, доход'), 'data-k': 'gear', popovertarget: 'ymp-pop' }, NAV.icon(GEAR));
     // консоль дорисовывает кнопки позже нас, поэтому место проверяем каждый раз
     if (own ? b.nextElementSibling !== me : bar.lastElementChild !== b) { if (own) me.before(b); else bar.append(b); }
     b.classList.toggle('ymp-corner', bar === body);
@@ -471,7 +471,7 @@
     b.toggleAttribute('data-ymp-fell', fell.length > 0);
     let pop = document.getElementById('ymp-pop');
     if (!pop) {
-      pop = h('div', { class: 'ymp ymp-pop', id: 'ymp-pop', popover: 'auto', role: 'dialog', 'aria-label': 'Настройки' });
+      pop = h('div', { class: 'ymp ymp-pop', id: 'ymp-pop', popover: 'auto', role: 'dialog', 'aria-label': T('Настройки') });
       pop.addEventListener('beforetoggle', () => {
         const r = document.querySelector('.ymp-gear')?.getBoundingClientRect();
         if (r) { pop.style.top = (r.bottom > innerHeight - 340 ? Math.max(8, r.top - 348) : r.bottom + 8) + 'px'; pop.style.right = Math.max(8, document.body.getBoundingClientRect().right - r.right) + 'px'; }
@@ -484,10 +484,10 @@
     const group = (label, key, now, list, fn) => h('div', { class: 'ymp-set', role: 'group', 'aria-label': label }, h('span', { class: 'ymp-setname' }, label), h('div', { class: 'ymp-tiles' }, list.map(([v, name, pic]) =>
       btn({ class: 'ymp-tile', 'aria-pressed': String(v === now), 'data-k': key + v, onclick: () => fn(v) }, h('span', { class: 'ymp-pic' }, pic), h('span', { class: 'ymp-tname' }, name)))));
     pop.replaceChildren(
-      group('Тема', 'th', theme, [['auto', 'Как в системе', mini('auto')], ['light', 'Светлая', mini('light')], ['dark', 'Тёмная', mini('dark')]], (v) => set({ theme: v })),
-      group('Оформление', 'on', st.on, [[true, 'Новое', look(true, dark)], [false, 'Яндекс', look(false, dark)]], (v) => set({ on: v })),
-      group('Доход', 'hd', st.hide, [[false, 'Виден', sum(false)], [true, 'Скрыт', sum(true)]], (v) => set({ hide: v })),
-      fell.length ? h('div', { class: 'ymp-fell' }, h('b', {}, 'Яндекс обновил консоль'), h('span', { class: 'ymp-mut' }, 'Пока в его виде: ' + fell.join(', ')), btn({ 'data-k': 'refit', onclick: () => { G.forget(); kit.again(); } }, 'Проверить снова')) : '');
+      group(T('Тема'), 'th', theme, [['auto', T('Как в системе'), mini('auto')], ['light', T('Светлая'), mini('light')], ['dark', T('Тёмная'), mini('dark')]], (v) => set({ theme: v })),
+      group(T('Оформление'), 'on', st.on, [[true, T('Новое'), look(true, dark)], [false, T('Яндекс'), look(false, dark)]], (v) => set({ on: v })),
+      group(T('Доход'), 'hd', st.hide, [[false, T('Виден'), sum(false)], [true, T('Скрыт'), sum(true)]], (v) => set({ hide: v })),
+      fell.length ? h('div', { class: 'ymp-fell' }, h('b', {}, T('Яндекс обновил консоль')), h('span', { class: 'ymp-mut' }, T('Пока в его виде: ') + fell.join(', ')), btn({ 'data-k': 'refit', onclick: () => { G.forget(); kit.again(); } }, T('Проверить снова'))) : '');
   }
   // Картинки вариантов: уменьшенная страница, чтобы выбор был понятен без чтения.
   const PAINT = { light: { bg: '#fbfbfb', top: '#ffffff', line: '#e2e2e2', card: '#e9e9e9', ink: '#b9b9b9', acc: '#3a74d0' }, dark: { bg: '#191919', top: '#242424', line: '#383838', card: '#333333', ink: '#6e6e6e', acc: '#6a98ee' } };

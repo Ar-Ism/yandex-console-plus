@@ -3,8 +3,9 @@
 (function () {
   'use strict';
   if (window.__ympOn) return;
+  const T = window.__ympT;
   const GROUP = '__gn-composite-bar__group-header__';
-  const el = (tag, cls, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; n.append(...kids.filter(Boolean)); return n; };
+  const el = (tag, cls, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; n.append(...kids.filter(Boolean).map((x) => T(x))); return n; };
   const nativeBtn = (id) => document.querySelector(`.game-desktop-menu [data-gn-composite-bar-item-id="${CSS.escape(id)}"]`);
 
   function read(menu) {
@@ -76,7 +77,7 @@
       return [id, x];
     });
     n.sub = el('div', 'ymp-nsub', list);
-    n.sub.setAttribute('role', 'group'); n.sub.setAttribute('aria-label', 'Разделы метрик');
+    n.sub.setAttribute('role', 'group'); n.sub.setAttribute('aria-label', T('Разделы метрик'));
     return n;
   }
   function dress(n, it) {
@@ -97,7 +98,7 @@
   }
   function build(items) {
     const fresh = !bar;
-    if (fresh) { bar = { nav: el('nav', 'ymp ymp-nav'), nodes: new Map() }; bar.nav.setAttribute('aria-label', 'Разделы игры'); }
+    if (fresh) { bar = { nav: el('nav', 'ymp ymp-nav'), nodes: new Map() }; bar.nav.setAttribute('aria-label', T('Разделы игры')); }
     const { nav, nodes } = bar, list = ordered(items), ids = new Set(list.map((it) => it.id)), come = [];
     for (const [id, n] of nodes) if (!ids.has(id)) { nodes.delete(id); for (const x of [n.b, n.sub]) if (x) { if (n.nested && nav.isConnected) drop(x); else x.remove(); } }
     let at = nav.firstElementChild;
@@ -202,20 +203,20 @@
       let back = 0;
       b.addEventListener('click', async () => {
         const ok = await copy(value);
-        b.classList.toggle('ymp-ok', ok); b.replaceChildren(el('span', '', ok ? 'Скопировано' : 'Не вышло'));
+        b.classList.toggle('ymp-ok', ok); b.replaceChildren(el('span', '', ok ? T('Скопировано') : T('Не вышло')));
         clearTimeout(back);
         back = setTimeout(() => { b.classList.remove('ymp-ok'); b.replaceChildren(el('span', '', text), icon(path)); }, 1400);
       });
       return b;
     };
-    const box = el('div', 'ymp ymp-ids', make('cid', 'ID: ' + game, 'Скопировать ID', game, COPY), live && make('clink', 'Ссылка', 'Скопировать ссылку на игру', 'https://yandex.ru/games/app/' + game, LINK));
+    const box = el('div', 'ymp ymp-ids', make('cid', 'ID: ' + game, T('Скопировать ID'), game, COPY), live && make('clink', T('Ссылка'), T('Скопировать ссылку на игру'), `https://yandex.${location.hostname.split('.').pop()}/games/app/` + game, LINK));
     box.setAttribute('aria-live', 'polite');
     return box;
   }
   // То же в строке списка игр: ID виден всегда, значки ссылки и каталога появляются по наведению на строку
   const OUT = 'M6.5 3.5H4.7c-.7 0-1.2.5-1.2 1.2v6.6c0 .7.5 1.2 1.2 1.2h6.6c.7 0 1.2-.5 1.2-1.2V9.5M9.5 3.5h3v3M12.5 3.5 7.5 8.5', DONE = 'M3.5 8.5 6.5 11.5 12.5 5';
   function inrow(game, live) {
-    const url = 'https://yandex.ru/games/app/' + game, tip = (n, text) => { n.title = text; n.setAttribute('aria-label', text); };
+    const url = `https://yandex.${location.hostname.split('.').pop()}/games/app/` + game, tip = (n, text) => { n.title = text; n.setAttribute('aria-label', text); };
     const make = (cls, what, value, look, done) => {
       const b = el('button', cls, ...look());
       b.type = 'button'; tip(b, what);
@@ -225,17 +226,17 @@
         const ok = await copy(value);
         // ширина прежняя, чтобы соседние значки не сдвинулись
         if (!b.style.width) b.style.width = b.getBoundingClientRect().width + 'px';
-        b.classList.toggle('ymp-ok', ok); b.replaceChildren(...done(ok)); tip(b, ok ? 'Скопировано' : 'Не удалось скопировать');
+        b.classList.toggle('ymp-ok', ok); b.replaceChildren(...done(ok)); tip(b, ok ? T('Скопировано') : T('Не удалось скопировать'));
         clearTimeout(back);
         back = setTimeout(() => { b.classList.remove('ymp-ok'); b.replaceChildren(...look()); b.style.width = ''; tip(b, what); }, 1400);
       });
       return b;
     };
-    const box = el('div', 'ymp ymp-gid', make('ymp-gcopy', `Скопировать ID ${game}`, game, () => [el('span', '', 'ID ' + game), icon(COPY)], (ok) => [el('span', '', ok ? 'Скопировано' : 'Не вышло')]));
+    const box = el('div', 'ymp ymp-gid', make('ymp-gcopy', T`Скопировать ID ${game}`, game, () => [el('span', '', 'ID ' + game), icon(COPY)], (ok) => [el('span', '', ok ? T('Скопировано') : T('Не вышло'))]));
     if (live) {
       const go = el('a', 'ymp-gopen', icon(OUT));
-      go.href = url; go.target = '_blank'; go.rel = 'noopener'; tip(go, 'Открыть в каталоге'); go.addEventListener('click', (ev) => ev.stopPropagation());
-      box.append(make('ymp-glink', 'Скопировать ссылку на игру', url, () => [icon(LINK)], (ok) => [icon(ok ? DONE : LINK)]), go);
+      go.href = url; go.target = '_blank'; go.rel = 'noopener'; tip(go, T('Открыть в каталоге')); go.addEventListener('click', (ev) => ev.stopPropagation());
+      box.append(make('ymp-glink', T('Скопировать ссылку на игру'), url, () => [icon(LINK)], (ok) => [icon(ok ? DONE : LINK)]), go);
     }
     return box;
   }
@@ -250,7 +251,7 @@
     if (!card) {
       card = el('div', 'ymp ymp-idcard', info?.title && el('b', '', info.title), pair(game, info ? info.live : !!nativeBtn('published')));
       card.dataset.game = game;
-      card.setAttribute('role', 'dialog'); card.setAttribute('aria-label', 'Скопировать ID или ссылку');
+      card.setAttribute('role', 'dialog'); card.setAttribute('aria-label', T('Скопировать ID или ссылку'));
       const r = at.getBoundingClientRect();
       card.style.left = r.right + 10 + 'px'; card.style.top = r.top - 4 + 'px';
       card.addEventListener('pointerenter', stay); card.addEventListener('pointerleave', later);
@@ -272,7 +273,7 @@
     const old = document.querySelector('.game-identity > .ymp-ids'), live = known.has(game) ? known.get(game).live : !!nativeBtn('published');
     html.classList.toggle('ymp-small', !!(on && game && compact));
     if (on && game && compact) {
-      if (who.dataset.ympGame !== game) { who.dataset.ympGame = game; who.tabIndex = 0; who.setAttribute('role', 'button'); who.setAttribute('aria-label', 'Скопировать ID или ссылку'); }
+      if (who.dataset.ympGame !== game) { who.dataset.ympGame = game; who.tabIndex = 0; who.setAttribute('role', 'button'); who.setAttribute('aria-label', T('Скопировать ID или ссылку')); }
     } else if (who?.dataset.ympGame) { delete who.dataset.ympGame; for (const k of ['tabindex', 'role', 'aria-label']) who.removeAttribute(k); }
     if (card && (!on || !compact || card.dataset.game !== game)) hide();
     const sig = game + live;
@@ -281,10 +282,10 @@
     document.querySelectorAll('.g-menu a[href*="/games/app/"]').forEach((a) => {
       const had = a.nextElementSibling?.classList.contains('ymp-copyitem');
       if (had || !on) { if (!on && had) a.nextElementSibling.remove(); return; }
-      const b = el('button', a.className.replace('g-list-item-view_hovered_no', '') + ' ymp-copyitem', 'Скопировать ссылку');
+      const b = el('button', a.className.replace('g-list-item-view_hovered_no', '') + ' ymp-copyitem', T('Скопировать ссылку'));
       b.type = 'button'; b.tabIndex = -1; b.setAttribute('role', 'menuitem');
       b.addEventListener('click', async () => {
-        b.textContent = await copy(a.href) ? 'Ссылка скопирована' : 'Не удалось скопировать';
+        b.textContent = await copy(a.href) ? T('Ссылка скопирована') : T('Не удалось скопировать');
         setTimeout(() => b.isConnected && b.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true })), 900);
       });
       a.after(b);

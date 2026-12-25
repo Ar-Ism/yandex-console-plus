@@ -341,6 +341,7 @@ body.g-root_theme_dark {
 /* отмечено несколько статусов: в общей строке не выбран ни один */
 .ymp-shell main .games-filters[data-ymp-mix] .g-segmented-radio-group__option_checked::after { opacity: 0; }
 .ymp-shell main .games-filters[data-ymp-mix] .g-segmented-radio-group__option_checked { -webkit-text-stroke: 0; }
+html:lang(en) .games-table[data-ymp-none]::after { content: "No games match the filter"; }
 .games-table[data-ymp-none]::after { content: "Под фильтр не подходит ни одна игра"; display: block; padding: 24px; text-align: center; color: var(--pe-sub); }
 
 /* ---------- финансы ---------- */

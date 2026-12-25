@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   if (window.__ympOn) return;
-  const VERSION = '4.20.0', STORE = 'ymp-guard-1', DAY = 864e5;
+  const VERSION = '4.21.0', STORE = 'ymp-guard-1', DAY = 864e5;
   const NAMES = { all: 'вся консоль', head: 'шапка', menu: 'левое меню', table: 'список игр', home: 'доход в списке игр', panel: 'панель управления', dash: 'метрики' };
   const html = document.documentElement;
 
@@ -30,7 +30,7 @@
     save();
   }
   const forget = () => { if (!Object.keys(mem.bad).length) return; mem.bad = {}; errs.clear(); innocent.clear(); save(); };
-  const list = () => Object.keys(mem.bad).map((k) => NAMES[k] || (k.startsWith('s:') ? 'открытый раздел' : k));
+  const list = () => Object.keys(mem.bad).map((k) => window.__ympT(NAMES[k] || (k.startsWith('s:') ? 'открытый раздел' : k)));
 
   // ---------- части работают порознь ----------
   const errs = new Map();

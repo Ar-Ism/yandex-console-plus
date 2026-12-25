@@ -4,13 +4,13 @@
   'use strict';
   if (window.__ympOn) return;   // расширение и скрипт для Tampermonkey стоят вместе: работает первая копия
   Object.defineProperty(window, '__ympOn', { value: true });
-  const C = window.__ympCore, NAV = window.__ympNav, HOME = window.__ympHome, TABLE = window.__ympTable, GUARD = window.__ympGuard;
+  const T = window.__ympT, C = window.__ympCore, NAV = window.__ympNav, HOME = window.__ympHome, TABLE = window.__ympTable, GUARD = window.__ympGuard;
   const KEY = 'ymp-settings-3';
-  const PERIODS = [[7, '7 дней'], [30, '30 дней'], [90, '90 дней'], [365, 'Год']];
-  const EXTRA = [[1, 'Последний день'], [14, '14 дней'], ['month', 'Этот месяц'], ['last', 'Прошлый месяц']];   // в меню рядом
-  const GROUPS = [['day', 'Дни'], ['week', 'Недели'], ['month', 'Месяцы']];
-  const VIEWS = { overview: 'Обзор', game: 'Игровые', performance: 'Технические', adv: 'Монетизация' };
-  const TREE = [...Object.entries(VIEWS), ['purchases', 'Покупки']];   // подпункты «Метрик» в левом меню
+  const PERIODS = [[7, T('7 дней')], [30, T('30 дней')], [90, T('90 дней')], [365, T('Год')]];
+  const EXTRA = [[1, T('Последний день')], [14, T('14 дней')], ['month', T('Этот месяц')], ['last', T('Прошлый месяц')]];   // в меню рядом
+  const GROUPS = [['day', T('Дни')], ['week', T('Недели')], ['month', T('Месяцы')]];
+  const VIEWS = { overview: T('Обзор'), game: T('Игровые'), performance: T('Технические'), adv: T('Монетизация') };
+  const TREE = [...Object.entries(VIEWS), ['purchases', T('Покупки')]];   // подпункты «Метрик» в левом меню
   const SALES = ['purchases', 'purchase-report', 'transactions'];   // родные вкладки, где одни суммы
   const OWN_TABS = ['game', 'performance', 'adv'];   // родные вкладки, вместо содержимого которых показываем своё
   let st = { on: true, theme: null, hide: false, months: false, span: 1, sort: null, cols: {}, pack: 'base', packs: {}, mine: [], prior: null, pick: null, daily: false, days: 30, period: 30, view: 'overview', metric: 'players', prev: true, smooth: null, marks: true, tree: true };
@@ -53,16 +53,16 @@
   // Разделы: группа -> карточки [метрика, ширина в долях из 12]
   const SECTIONS = {
     game: [
-      ['aud', 'Аудитория', [['players', 6], ['rating', 6]]],
-      ['catalog', 'Каталог: откуда приходят', [['places_shows', 4], ['places_ctr', 4], ['clicks', 4]]],
-      ['play', 'Время в игре', [['time', 4], ['play_total', 4], ['conv_all', 4]]],
-      ['back', 'Возврат игроков', [['ret_days', 6], ['ret_long', 6]]]
+      ['aud', T('Аудитория'), [['players', 6], ['rating', 6]]],
+      ['catalog', T('Каталог: откуда приходят'), [['places_shows', 4], ['places_ctr', 4], ['clicks', 4]]],
+      ['play', T('Время в игре'), [['time', 4], ['play_total', 4], ['conv_all', 4]]],
+      ['back', T('Возврат игроков'), [['ret_days', 6], ['ret_long', 6]]]
     ],
-    performance: [['load', 'Скорость загрузки', [['load_all', 6], ['tti_all', 6]]]],
+    performance: [['load', T('Скорость загрузки'), [['load_all', 6], ['tti_all', 6]]]],
     adv: [
-      ['money', 'Доход', [['income', 6], ['income_1000', 6]]],
-      ['ads', 'Показы рекламы на игрока', [['sticky', 4], ['interstitial', 4], ['rewarded', 4]]],
-      ['buy', 'Покупки', [['paying', 6], ['arppu', 6]]]
+      ['money', T('Доход'), [['income', 6], ['income_1000', 6]]],
+      ['ads', T('Показы рекламы на игрока'), [['sticky', 4], ['interstitial', 4], ['rewarded', 4]]],
+      ['buy', T('Покупки'), [['paying', 6], ['arppu', 6]]]
     ]
   };
   // где искать подробности к показателю из обзора
@@ -301,12 +301,13 @@
 
   // ---------- DOM ----------
   const SVG = 'http://www.w3.org/2000/svg';
+  const SAID = new Set(['title', 'aria-label', 'placeholder']);
   const fill = (n, attrs, kids) => {
     for (const [k, v] of Object.entries(attrs || {})) {
       if (k === 'onclick') n.addEventListener('click', v);
-      else if (v !== null && v !== undefined && v !== false) n.setAttribute(k, v === true ? '' : v);
+      else if (v !== null && v !== undefined && v !== false) n.setAttribute(k, v === true ? '' : SAID.has(k) ? T(v) : v);
     }
-    n.append(...kids.flat().filter((x) => x !== null && x !== undefined && x !== false));
+    n.append(...kids.flat().filter((x) => x !== null && x !== undefined && x !== false).map((x) => T(x)));
     return n;
   };
   const h = (tag, attrs, ...kids) => fill(document.createElement(tag), attrs, kids);
@@ -342,7 +343,7 @@
   const secret = (m) => st.hide && m.unit === '₽';
   function delta(r, m) {
     if (!r || r.text === null || secret(m)) return h('span', { class: 'ymp-d' });
-    return h('span', { class: 'ymp-d', 'data-tone': r.tone, title: r.noise ? 'Изменение в пределах обычных колебаний по дням' : null }, r.text);
+    return h('span', { class: 'ymp-d', 'data-tone': r.tone, title: r.noise ? T('Изменение в пределах обычных колебаний по дням') : null }, r.text);
   }
   // пояснение не висит на странице: значок «?» у заголовка, текст по наведению или с клавиатуры
   const why = (text) => btn({ class: 'ymp-q', 'aria-label': text, 'data-tip': text }, '?');
@@ -353,11 +354,11 @@
   // ---------- вкладки и фильтры ----------
   function buildHead(tab, on) {
     const box = h('div', { class: 'ymp ymp-head' });
-    if (!on) { if (!st.on) box.append(h('span', { class: 'ymp-grow' }), btn({ class: 'ymp-link', onclick: () => set({ on: true }) }, 'Вернуть новый вид')); return box; }
+    if (!on) { if (!st.on) box.append(h('span', { class: 'ymp-grow' }), btn({ class: 'ymp-link', onclick: () => set({ on: true }) }, T('Вернуть новый вид'))); return box; }
     const now = OWN_TABS.includes(tab) ? st.view : tab;
     const one = (id, text, fn, off) => btn({ class: 'ymp-tab', role: 'tab', 'aria-selected': String(id === now), 'data-k': 't' + id, disabled: off, onclick: fn }, text);
     const rest = [...document.querySelectorAll('.metrics > .g-tab-list .g-tab[data-tab]')].filter((t) => !OWN_TABS.includes(t.dataset.tab));
-    box.append(h('div', { class: 'ymp-tabs', role: 'tablist', 'aria-label': 'Разделы метрик' },
+    box.append(h('div', { class: 'ymp-tabs', role: 'tablist', 'aria-label': T('Разделы метрик') },
       Object.entries(VIEWS).map(([id, text]) => one(id, text, () => go(id))),
       rest.map((t) => one(t.dataset.tab, t.textContent.trim(), () => nativeTab(t.dataset.tab)?.click(), t.disabled))));
     return box;
@@ -365,23 +366,23 @@
   // Частые периоды кнопками, остальные в меню рядом. Ширина кнопки меню постоянная, чтобы соседи не сдвигались.
   const take = (v) => { custom = null; group = null; set({ period: v }); };
   function periods(list, key) {
-    const now = custom ? null : EXTRA.find((p) => p[0] === st.period), n = seg('Период', list, (v) => !custom && st.period === v, key, take);
-    n.append(btn({ class: 'ymp-more-p', 'aria-pressed': String(!!now), 'data-k': key + 'more', popovertarget: 'ymp-per' }, h('span', { 'data-short': now ? null : 'Ещё' }, now ? now[1] : 'Ещё периоды'), NAV.icon('M4.5 6.5 8 10l3.5-3.5')));
+    const now = custom ? null : EXTRA.find((p) => p[0] === st.period), n = seg(T('Период'), list, (v) => !custom && st.period === v, key, take);
+    n.append(btn({ class: 'ymp-more-p', 'aria-pressed': String(!!now), 'data-k': key + 'more', popovertarget: 'ymp-per' }, h('span', { 'data-short': now ? null : T('Ещё') }, now ? now[1] : T('Ещё периоды')), NAV.icon('M4.5 6.5 8 10l3.5-3.5')));
     return n;
   }
   function periodMenu() {
     if (!document.querySelector('[popovertarget="ymp-per"]')) { document.getElementById('ymp-per')?.remove(); return; }
     const last = lastDay(), hint = (id) => (typeof id === 'string' ? C.monthWord(C.monthSpan(id, last).from) : id === 1 ? C.shortDate(last) : null);
-    pop('ymp-per', 'Ещё периоды', [st.period, !!custom, last].join('|'), 'left', (n) => EXTRA.map(([id, name]) => btn({ class: 'ymp-opt', 'aria-pressed': String(!custom && st.period === id), 'data-k': 'pe' + id, onclick: () => { n.hidePopover(); take(id); } }, name, hint(id) ? h('span', { class: 'ymp-mut' }, hint(id)) : null)));
+    pop('ymp-per', T('Ещё периоды'), [st.period, !!custom, last].join('|'), 'left', (n) => EXTRA.map(([id, name]) => btn({ class: 'ymp-opt', 'aria-pressed': String(!custom && st.period === id), 'data-k': 'pe' + id, onclick: () => { n.hidePopover(); take(id); } }, name, hint(id) ? h('span', { class: 'ymp-mut' }, hint(id)) : null)));
   }
   const buildPeriods = () => { const n = periods(PERIODS, 'p'); n.classList.add('ymp', 'ymp-periods'); return n; };
   function buildTools(M) {
-    const box = h('div', { class: 'ymp ymp-tools' }, seg('Разбивка', GROUPS, (v) => groupNow() === v, 'g', (v) => { group = v; render(); }));
+    const box = h('div', { class: 'ymp ymp-tools' }, seg(T('Разбивка'), GROUPS, (v) => groupNow() === v, 'g', (v) => { group = v; render(); }));
     const p = M?.get('players');
     if (p) {
       const r = C.stat(p, period());
-      if (!whole()) box.append(h('span', { class: 'ymp-mut ymp-more' }, 'Догружаю остальные дни…'));
-      box.append(h('span', { class: 'ymp-mut ymp-span', title: r.before !== null ? `Сейчас ${C.range(r.w.from, r.w.to)}, пунктиром ${C.range(r.w.prevFrom, r.w.prevTo)}` : null },
+      if (!whole()) box.append(h('span', { class: 'ymp-mut ymp-more' }, T('Догружаю остальные дни…')));
+      box.append(h('span', { class: 'ymp-mut ymp-span', title: r.before !== null ? T`Сейчас ${C.range(r.w.from, r.w.to)}, пунктиром ${C.range(r.w.prevFrom, r.w.prevTo)}` : null },
         h('span', { class: r.before !== null ? 'ymp-now' : null }, C.range(r.w.from, r.w.to)), r.before !== null ? [lineKey('ymp-pv'), C.range(r.w.prevFrom, r.w.prevTo)] : null));
     }
     return box;
@@ -410,10 +411,10 @@
   const glyph = (id) => { const n = NAV.icon(PICS[id]); n.setAttribute('class', 'ymp-glyph'); return n; };
   const tile = (id) => h('span', { class: 'ymp-tilei' }, glyph(id));
   const SPOT = { aud: ['people', 1], catalog: ['grid', 4], play: ['clock', 5], back: ['back', 1], load: ['bolt', 2], money: ['coin', 3], ads: ['screen', 4], buy: ['bag', 5] };
-  const spanName = (per) => (per.month ? 'за ' + C.monthWord(per.month) : typeof per === 'object' ? 'за период' : per === 365 ? 'за год' : per === 1 ? 'за день' : `за ${per} дней`);
+  const spanName = (per) => (per.month ? T('за ') + C.monthWord(per.month) : typeof per === 'object' ? T('за период') : per === 365 ? T('за год') : per === 1 ? T('за день') : T`за ${per} дней`);
 
   // ---------- обзор ----------
-  const KPIS = [['players', 'Игроки в день', 'people'], ['new', 'Новые в день', 'fresh'], ['income', 'Доход', 'coin'], ['time', 'Среднее время', 'clock'], ['retention_d1', 'Retention D1', 'back'], ['rating', 'Рейтинг, СНГ', 'star']];
+  const KPIS = [['players', T('Игроки в день'), 'people'], ['new', T('Новые в день'), 'fresh'], ['income', T('Доход'), 'coin'], ['time', T('Среднее время'), 'clock'], ['retention_d1', 'Retention D1', 'back'], ['rating', T('Рейтинг, СНГ'), 'star']];
 
   const moneyNow = () => cache.get(keyOf(req))?.money;
   const isCash = (id) => /^income/.test(id);
@@ -424,20 +425,20 @@
   function buildOverview(M, wait) {
     const per = period(), usable = (id) => M.get(id) && !M.get(id).absent, pend = (id) => (M.has(id) ? !whole(isCash(id)) : isCash(id) ? moneyNow() === 'wait' || !M.has('players') : wait), cur = usable(st.metric) || pend(st.metric) ? st.metric : 'players', m = M.get(cur);
     const kpis = h('div', { class: 'ymp-kpis' }, KPIS.map(([id, word, pic]) => {
-      const name = [glyph(pic), id === 'income' ? word + ' ' + spanName(per) : word];
+      const name = [glyph(pic), id === 'income' ? T(word) + ' ' + spanName(per) : word];
       if (pend(id)) return h('div', { class: 'ymp-card ymp-kpi' }, h('span', { class: 'ymp-mut' }, name), h('span', { class: 'ymp-kv' }, bone('w1')), h('span', { class: 'ymp-mut ymp-was' }, bone('w2')));
-      if (!usable(id)) return id === 'income' ? h('div', { class: 'ymp-card ymp-kpi ymp-off' }, h('span', { class: 'ymp-mut' }, name), h('span', { class: 'ymp-kv' }, h('b', {}, '—')), h('span', { class: 'ymp-mut ymp-was' }, 'консоль не отдала')) : null;
+      if (!usable(id)) return id === 'income' ? h('div', { class: 'ymp-card ymp-kpi ymp-off' }, h('span', { class: 'ymp-mut' }, name), h('span', { class: 'ymp-kv' }, h('b', {}, '—')), h('span', { class: 'ymp-mut ymp-was' }, T('консоль не отдала'))) : null;
       const x = M.get(id), r = C.stat(x, per);
       return btn({ class: 'ymp-card ymp-kpi', 'aria-pressed': String(id === cur), 'data-k': 'k' + id, title: tipOf(x, r), onclick: () => set({ metric: id }) },
         h('span', { class: 'ymp-mut' }, name),
         h('span', { class: 'ymp-kv' }, h('b', {}, C.fmt(r.now, x.unit))),
-        h('span', { class: 'ymp-mut ymp-was' }, delta(r, x), secret(x) ? 'доход скрыт' : r.before !== null ? 'было ' + C.fmt(r.before, x.unit) : ''));
+        h('span', { class: 'ymp-mut ymp-was' }, delta(r, x), secret(x) ? T('доход скрыт') : r.before !== null ? T('было ') + C.fmt(r.before, x.unit) : ''));
     }));
     const more = MORE[cur], t = wait || !whole() ? null : C.story(M, per);
     return h('div', { class: 'ymp ymp-dash' }, kpis, h('div', { class: 'ymp-over' },
       h('section', { class: 'ymp-card ymp-main' },
         h('div', { class: 'ymp-chead' }, h('div', { class: 'ymp-grow' }, h('h2', {}, m ? m.name : bone('w2')), m ? why(m.hint) : null),
-          m && more ? btn({ class: 'ymp-link', 'data-k': 'more', onclick: () => go(...more) }, 'Подробнее') : null),
+          m && more ? btn({ class: 'ymp-link', 'data-k': 'more', onclick: () => go(...more) }, T('Подробнее')) : null),
         m ? h('div', { class: 'ymp-plot', 'data-m': cur, 'data-big': '1' }) : h('div', { class: 'ymp-plot' }, bone('plot')), h('div', { class: 'ymp-chips' })),
       t ? buildStory(t) : h('aside', { class: 'ymp-card ymp-story' }, h('div', { class: 'ymp-bones' }, ['w2', 'w3', 'w3', 'w1'].map(bone)), h('div', { class: 'ymp-bones' }, ['w3', 'w3', 'w2'].map(bone)))), t ? buildChecks(t) : null);
   }
@@ -446,10 +447,10 @@
   // Только то, чего на панели Яндекса нет: рейтинг, игроки, среднее время и Game Ready у половины игроков там уже стоят.
   // группа: название, раздел, место в нём, значок, цвет, главное число, строки [метрика, подпись, значок, место в разделе, линия]
   const PULSE = [
-    ['Монетизация', 'adv', 'money', 'coin', 3, ['income', 'Доход'], [['income_1000', 'Доход с 1000 игроков', 'people'], ['interstitial', 'Полноэкранная реклама на игрока', 'screen', 'ads'], ['rewarded', 'Реклама за награду на игрока', 'gift', 'ads']]],
-    ['Новые и возврат', 'game', 'back', 'people', 1, ['new', 'Новые игроки в день', 'aud'], [['retention_d1', 'Retention D1', 'back'], ['retention_d7', 'Retention D7', 'calendar'], ['conv_10min', 'Играют дольше 10 минут', 'clock', 'play']]],
-    ['Каталог', 'game', 'catalog', 'grid', 4, ['shows_cover', 'Показы обложки в день'], [['ctr_cover', 'CTR обложки', 'image'], ['clicks_cover', 'Клики по обложке в день', 'cursor'], ['ctr_icon', 'CTR иконки', 'app']]],
-    ['Технические', 'performance', 'load', 'bolt', 2, ['load75', 'Загрузка у 75% игроков'], [['load95', 'Загрузка у 95% игроков', 'sand'], ['tti_all', 'Можно играть, 50% игроков', 'play', null, '50% игроков'], ['tti_all', 'Можно играть, 75% игроков', 'play', null, '75% игроков']]]
+    [T('Монетизация'), 'adv', 'money', 'coin', 3, ['income', T('Доход')], [['income_1000', T('Доход с 1000 игроков'), 'people'], ['interstitial', T('Полноэкранная реклама на игрока'), 'screen', 'ads'], ['rewarded', T('Реклама за награду на игрока'), 'gift', 'ads']]],
+    [T('Новые и возврат'), 'game', 'back', 'people', 1, ['new', T('Новые игроки в день'), 'aud'], [['retention_d1', 'Retention D1', 'back'], ['retention_d7', 'Retention D7', 'calendar'], ['conv_10min', T('Играют дольше 10 минут'), 'clock', 'play']]],
+    [T('Каталог'), 'game', 'catalog', 'grid', 4, ['shows_cover', T('Показы обложки в день')], [['ctr_cover', T('CTR обложки'), 'image'], ['clicks_cover', T('Клики по обложке в день'), 'cursor'], ['ctr_icon', T('CTR иконки'), 'app']]],
+    [T('Технические'), 'performance', 'load', 'bolt', 2, ['load75', T('Загрузка у 75% игроков')], [['load95', T('Загрузка у 95% игроков'), 'sand'], ['tti_all', T('Можно играть, 50% игроков'), 'play', null, T('50% игроков')], ['tti_all', T('Можно играть, 75% игроков'), 'play', null, T('75% игроков')]]]
   ];
   const home = () => cache.get(keyOf({ game: gameId(), device: '__total__', country: '__total__' }));
   const near = () => (typeof st.period === 'string' ? C.monthSpan(st.period, lastDay()) : Math.min(st.period, 90));
@@ -464,19 +465,19 @@
   }
   function buildPulse(e) {
     const M = e.M || new Map(), per = near(), far = NAV.icon('M6 3.5 10.5 8 6 12.5');
-    const top = h('header', {}, h('h2', {}, 'Метрики'),
+    const top = h('header', {}, h('h2', {}, T('Метрики')),
       periods(PERIODS.slice(0, 3), 'pp'));
-    if (e.state === 'error') return h('section', { class: 'ymp ymp-pulse' }, h('header', {}, h('h2', {}, 'Метрики')), h('div', { class: 'ymp-card ymp-wait ymp-hold' }, h('div', {}, h('p', {}, 'Консоль не отдала метрики.'), h('span', { class: 'ymp-acts' }, btn({ class: 'ymp-link', 'data-k': 'pagain', onclick: () => { load(e.r); render(); } }, 'Повторить')))));
+    if (e.state === 'error') return h('section', { class: 'ymp ymp-pulse' }, h('header', {}, h('h2', {}, T('Метрики'))), h('div', { class: 'ymp-card ymp-wait ymp-hold' }, h('div', {}, h('p', {}, T('Консоль не отдала метрики.')), h('span', { class: 'ymp-acts' }, btn({ class: 'ymp-link', 'data-k': 'pagain', onclick: () => { load(e.r); render(); } }, T('Повторить'))))));
     const read = (id, label) => {
       const m = M.get(id), line = label && m?.lines.find((l) => l.label === label), x = line ? { ...m, map: line.map } : m;
       const wait = !x && (isCash(id) ? e.money === 'wait' || !M.has('players') : e.state === 'loading');
-      return !x || x.absent ? { none: wait ? bone('w1') : h('b', { class: 'ymp-mut' }, x ? 'нет показов' : '—') } : { x, r: C.stat(x, per) };
+      return !x || x.absent ? { none: wait ? bone('w1') : h('b', { class: 'ymp-mut' }, x ? T('нет показов') : '—') } : { x, r: C.stat(x, per) };
     };
     const main = (view, spot, [id, name, part]) => {
-      const { x, r, none } = read(id), text = id === 'income' ? 'Доход ' + spanName(per) : name;
+      const { x, r, none } = read(id), text = id === 'income' ? T('Доход ') + spanName(per) : name;
       return btn({ class: 'ymp-phero', 'data-k': 'q' + id, title: x ? tipOf(x, r) : null, onclick: () => go(view, part || spot) },
         h('span', { class: 'ymp-esum' }, h('span', { class: 'ymp-mwhen' }, text), h('span', { class: 'ymp-ebig' }, none || C.fmt(r.now, x.unit)),
-          h('span', { class: 'ymp-mut' }, x ? delta(r, x) : null, x && r.before !== null && !secret(x) ? ' было ' + C.fmt(r.before, x.unit) : '')),
+          h('span', { class: 'ymp-mut' }, x ? delta(r, x) : null, x && r.before !== null && !secret(x) ? T(' было ') + C.fmt(r.before, x.unit) : '')),
         h('span', { class: 'ymp-parea' }, x && !secret(x) ? spark(x, per) : null));
     };
     const row = (view, spot) => ([id, name, pic, part, label]) => {
@@ -484,8 +485,8 @@
       return btn({ class: 'ymp-prow', 'data-k': 'q' + id + (label ? label.slice(0, 2) : ''), title: x ? tipOf(x, r) : null, onclick: () => go(view, part || spot) },
         glyph(pic), h('span', {}, name), none || h('b', {}, C.fmt(r.now, x.unit)), x ? delta(r, x) : h('span', { class: 'ymp-d' }));
     };
-    return h('section', { class: 'ymp ymp-pulse', 'aria-label': 'Метрики' }, top, h('div', { class: 'ymp-pgrid' }, PULSE.map(([title, view, spot, pic, tone, hero, rows]) =>
-      h('div', { class: 'ymp-card ymp-pcard ymp-t' + tone }, btn({ class: 'ymp-phead', 'data-k': 'qh' + spot, title: 'Открыть раздел метрик', onclick: () => go(view, spot) }, tile(pic), title, far.cloneNode(true)),
+    return h('section', { class: 'ymp ymp-pulse', 'aria-label': T('Метрики') }, top, h('div', { class: 'ymp-pgrid' }, PULSE.map(([title, view, spot, pic, tone, hero, rows]) =>
+      h('div', { class: 'ymp-card ymp-pcard ymp-t' + tone }, btn({ class: 'ymp-phead', 'data-k': 'qh' + spot, title: T('Открыть раздел метрик'), onclick: () => go(view, spot) }, tile(pic), title, far.cloneNode(true)),
         spot === 'money' && HOME?.earning() ? h('div', { class: 'ymp-earn' }) : main(view, spot, hero), rows.map(row(view, spot))))));
   }
   function syncPanel(on) {
@@ -506,25 +507,25 @@
   }, true);
 
   function buildStory(t) {
-    const box = h('aside', { class: 'ymp-card ymp-story', 'aria-label': 'Главное' });
+    const box = h('aside', { class: 'ymp-card ymp-story', 'aria-label': T('Главное') });
     if (t.lead) box.append(h('div', {}, h('h2', { class: 'ymp-lead' }, t.lead.title), t.lead.text ? h('p', {}, t.lead.text) : null, t.turn ? h('p', {}, t.turn.text) : null));
     if (t.sources.length) {
       const max = Math.max(...t.sources.map((x) => Math.abs(x.diff)));
-      box.append(h('div', {}, h('h3', {}, t.sourceDir < 0 ? 'Где потеряли клики' : 'Откуда выросли клики'), h('div', { class: 'ymp-src' }, t.sources.map((x) => {
+      box.append(h('div', {}, h('h3', {}, t.sourceDir < 0 ? T('Где потеряли клики') : T('Откуда выросли клики')), h('div', { class: 'ymp-src' }, t.sources.map((x) => {
         const b = h('i', { class: 'ymp-bar ' + (t.sourceDir < 0 ? 'neg' : 'pos') });
         b.style.width = Math.max(1, (Math.abs(x.diff) / max) * 100) + '%';
-        return btn({ 'data-k': 's' + x.id, 'aria-pressed': String(st.metric === x.id), title: 'Показать на графике', onclick: () => set({ metric: x.id }) },
-          h('span', { class: 'ymp-row' }, h('span', {}, x.name), h('b', {}, (x.diff > 0 ? '+' : '−') + C.num(Math.abs(x.diff)) + ' в день')),
+        return btn({ 'data-k': 's' + x.id, 'aria-pressed': String(st.metric === x.id), title: T('Показать на графике'), onclick: () => set({ metric: x.id }) },
+          h('span', { class: 'ymp-row' }, h('span', {}, x.name), h('b', {}, (x.diff > 0 ? '+' : '−') + C.num(Math.abs(x.diff)) + T(' в день'))),
           h('span', { class: 'ymp-track' }, b), h('span', { class: 'ymp-mut' }, x.text));
       }))));
     }
     return box;
   }
-  const buildChecks = (t) => (!t.checks.length ? null : h('section', { class: 'ymp-next' }, h('h2', {}, 'Что проверить'), h('ul', { class: 'ymp-checks' }, t.checks.map((x) => {
+  const buildChecks = (t) => (!t.checks.length ? null : h('section', { class: 'ymp-next' }, h('h2', {}, T('Что проверить')), h('ul', { class: 'ymp-checks' }, t.checks.map((x) => {
     const to = MORE[x.id];
     return h('li', { class: 'ymp-card' }, h('b', {}, x.title), h('span', { class: 'ymp-mut' }, x.text), h('span', { class: 'ymp-acts' },
-      to ? btn({ class: 'ymp-link', onclick: () => go(...to) }, 'Смотреть графики') : null,
-      x.nav ? btn({ class: 'ymp-link', onclick: () => goNav(x.nav) }, 'Открыть A/B-тесты') : null));
+      to ? btn({ class: 'ymp-link', onclick: () => go(...to) }, T('Смотреть графики')) : null,
+      x.nav ? btn({ class: 'ymp-link', onclick: () => goNav(x.nav) }, T('Открыть A/B-тесты')) : null));
   }))));
 
   // ---------- разделы ----------
@@ -548,7 +549,7 @@
       if (!list.length && id !== 'money') return null;
       return h('section', { class: 'ymp-group', id: 'ymp-' + id }, h('h2', { class: 'ymp-t' + SPOT[id][1] }, tile(SPOT[id][0]), title), id === 'money' && HOME?.earning() ? h('div', { class: 'ymp-card ymp-earn' }) : null, list.length
         ? h('div', { class: 'ymp-cards' }, list.map(([mid, w]) => (M.has(mid) && base ? buildCard(M, M.get(mid), w, base) : boneCard(w))))
-        : h('div', { class: 'ymp-card ymp-wait ymp-hold' }, h('div', {}, h('p', {}, 'Консоль не отдала доход.'), h('span', { class: 'ymp-acts' }, btn({ class: 'ymp-link', onclick: () => moneyAgain(req, cache.get(keyOf(req))) }, 'Повторить')))));
+        : h('div', { class: 'ymp-card ymp-wait ymp-hold' }, h('div', {}, h('p', {}, T('Консоль не отдала доход.')), h('span', { class: 'ymp-acts' }, btn({ class: 'ymp-link', onclick: () => moneyAgain(req, cache.get(keyOf(req))) }, T('Повторить'))))));
     }));
   }
 
@@ -556,22 +557,22 @@
     const per = period(), lines = m.lines.filter((l) => l.map.size), byLine = lines.map((l) => (l.src ? C.leaders(M.get(l.src), per) : null));
     const withLead = byLine.some(Boolean), dl = leadsOn(m);
     const lag = (d) => d && Date.parse(base) - Date.parse(d) >= 3 * 864e5;
-    const row = (label, key, on, cells, till) => btn({ class: 'ymp-lg', 'aria-pressed': String(on), 'data-k': `l${m.id}|${label}`, title: on ? 'Скрыть линию' : 'Показать линию', onclick: () => flip(m.id, label, on) }, key, h('span', { class: 'ymp-lname' }, label, till ? h('span', { class: 'ymp-mut' }, ' по ' + C.shortDate(till)) : null), cells);
+    const row = (label, key, on, cells, till) => btn({ class: 'ymp-lg', 'aria-pressed': String(on), 'data-k': `l${m.id}|${label}`, title: on ? T('Скрыть линию') : T('Показать линию'), onclick: () => flip(m.id, label, on) }, key, h('span', { class: 'ymp-lname' }, label, till ? h('span', { class: 'ymp-mut' }, T(' по ') + C.shortDate(till)) : null), cells);
     const rows = lines.map((l, i) => {
       const r = C.lineStat(m, l, per);
       return row(l.label, lineKey('ymp-c' + (i % 5 + 1)), shownNow(m, l.label, l.on),
         [h('span', { class: 'ymp-mut' }, byLine[i]?.text || ''), h('b', {}, C.fmt(r.now, m.unit)), delta(r, m)], l.src && lag(l.last) ? l.last : null);
     });
-    if (m.absent) rows.push(h('div', { class: 'ymp-lg' }, h('span'), h('span', { class: 'ymp-lname' }, 'Ваша игра'), h('span'), h('b', { class: 'ymp-none' }, 'нет показов'), h('span')));
+    if (m.absent) rows.push(h('div', { class: 'ymp-lg' }, h('span'), h('span', { class: 'ymp-lname' }, T('Ваша игра')), h('span'), h('b', { class: 'ymp-none' }, T('нет показов')), h('span')));
     const leads = C.leaders(m, per);
-    m.leaders.forEach((l, i) => rows.push(row('Лидеры: ' + l.label, lineKey('ymp-l' + (i % 2 + 1)), shownNow(m, 'Лидеры: ' + l.label, dl),
+    m.leaders.forEach((l, i) => rows.push(row(T('Лидеры: ') + l.label, lineKey('ymp-l' + (i % 2 + 1)), shownNow(m, T('Лидеры: ') + l.label, dl),
       [h('span'), h('b', { class: 'ymp-soft' }, C.fmt(leads?.list.find((x) => x.label === l.label)?.v ?? null, m.unit)), h('span')])));
-    const notes = [m.hint, m.noisy && periodDays() >= 21 && groupNow() === 'day' ? 'Линии сглажены за 7 дней.' : '', m.note || '', lines.some((l) => l.src && lag(l.last)) ? 'Свежие дни появляются с задержкой.' : lag(m.last) ? `Данные есть по ${C.shortDate(m.last)}.` : '',
-      m.first && C.windowOf(m, per).from < C.addDays(m.first, -3) ? (whole(isCash(m.id)) ? `Данные есть с ${C.shortDate(m.first)}.` : 'Остальные дни ещё загружаются.') : ''].filter(Boolean).join(' ');
+    const notes = [m.hint, m.noisy && periodDays() >= 21 && groupNow() === 'day' ? T('Линии сглажены за 7 дней.') : '', m.note || '', lines.some((l) => l.src && lag(l.last)) ? T('Свежие дни появляются с задержкой.') : lag(m.last) ? T`Данные есть по ${C.shortDate(m.last)}.` : '',
+      m.first && C.windowOf(m, per).from < C.addDays(m.first, -3) ? (whole(isCash(m.id)) ? T`Данные есть с ${C.shortDate(m.first)}.` : T('Остальные дни ещё загружаются.')) : ''].filter(Boolean).join(' ');
     const card = h('article', { class: 'ymp-card ymp-chart' },
-      h('header', {}, h('h3', {}, m.name), why(notes), btn({ class: 'ymp-icon', 'aria-label': 'Увеличить график: ' + m.name, title: 'Увеличить', 'data-k': 'z' + m.id, onclick: () => { zoom = m.id; render(); } },
+      h('header', {}, h('h3', {}, m.name), why(notes), btn({ class: 'ymp-icon', 'aria-label': T('Увеличить график: ') + m.name, title: T('Увеличить'), 'data-k': 'z' + m.id, onclick: () => { zoom = m.id; render(); } },
         s('svg', { width: 16, height: 16, viewBox: '0 0 16 16', 'aria-hidden': 'true' }, s('path', { d: 'M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5l-4.5 4.5M2.5 13.5l4.5-4.5' })))),
-      h('div', { class: 'ymp-legend' }, withLead || m.sum ? h('div', { class: 'ymp-lg ymp-lhead' }, h('span'), h('span'), h('span', { class: 'ymp-mut' }, withLead ? 'у лидеров' : ''), h('span', { class: 'ymp-mut' }, m.sum ? spanName(per) : ''), h('span')) : null, rows),
+      h('div', { class: 'ymp-legend' }, withLead || m.sum ? h('div', { class: 'ymp-lg ymp-lhead' }, h('span'), h('span'), h('span', { class: 'ymp-mut' }, withLead ? T('у лидеров') : ''), h('span', { class: 'ymp-mut' }, m.sum ? spanName(per) : ''), h('span')) : null, rows),
       h('div', { class: 'ymp-plot', 'data-m': m.id }));
     card.style.setProperty('--w', width);
     return card;
@@ -591,17 +592,17 @@
     }
     dlg.replaceChildren(h('div', { class: 'ymp-zbody' },
       h('div', { class: 'ymp-chead' }, h('div', { class: 'ymp-grow' }, h('h2', {}, m.name), why(m.hint)),
-        seg('Разбивка', GROUPS, (v) => groupNow() === v, 'zg', (v) => { group = v; render(); }),
-        btn({ class: 'ymp-link', 'data-k': 'csv', onclick: () => csv(m) }, 'Скачать CSV'),
-        btn({ class: 'ymp-icon', 'aria-label': 'Закрыть', title: 'Закрыть', 'data-k': 'zx', onclick: () => dlg.close() }, s('svg', { width: 16, height: 16, viewBox: '0 0 16 16', 'aria-hidden': 'true' }, s('path', { d: 'M3 3l10 10M13 3L3 13' })))),
+        seg(T('Разбивка'), GROUPS, (v) => groupNow() === v, 'zg', (v) => { group = v; render(); }),
+        btn({ class: 'ymp-link', 'data-k': 'csv', onclick: () => csv(m) }, T('Скачать CSV')),
+        btn({ class: 'ymp-icon', 'aria-label': T('Закрыть'), title: T('Закрыть'), 'data-k': 'zx', onclick: () => dlg.close() }, s('svg', { width: 16, height: 16, viewBox: '0 0 16 16', 'aria-hidden': 'true' }, s('path', { d: 'M3 3l10 10M13 3L3 13' })))),
       h('div', { class: 'ymp-plot', 'data-m': m.id, 'data-big': '1' }), h('div', { class: 'ymp-chips' })));
     if (!dlg.open) dlg.showModal();
     return dlg;
   }
   function csv(m) {
-    const w = C.windowOf(m, period()), cols = [...m.lines, ...m.leaders.map((l) => ({ ...l, label: 'Лидеры: ' + l.label }))];
+    const w = C.windowOf(m, period()), cols = [...m.lines, ...m.leaders.map((l) => ({ ...l, label: T('Лидеры: ') + l.label }))];
     const esc = (v) => '"' + String(v).replace(/"/g, '""') + '"';
-    const rows = [['Дата', ...cols.map((c) => c.label)].map(esc).join(';'), ...C.dayList(w.from, w.to).map((d) => [d, ...cols.map((c) => (C.isNum(c.map.get(d)) ? String(c.map.get(d)).replace('.', ',') : ''))].join(';'))];
+    const rows = [[T('Дата'), ...cols.map((c) => c.label)].map(esc).join(';'), ...C.dayList(w.from, w.to).map((d) => [d, ...cols.map((c) => (C.isNum(c.map.get(d)) ? String(c.map.get(d)).replace('.', ',') : ''))].join(';'))];
     const a = h('a', { href: URL.createObjectURL(new Blob(['\ufeff' + rows.join('\r\n')], { type: 'text/csv' })), download: `${m.name} ${w.from} ${w.to}.csv` });
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
@@ -613,7 +614,7 @@
     const m = M.get(box.dataset.m), big = !!box.dataset.big;
     const W = Math.floor(box.clientWidth), H = Math.floor(box.clientHeight);
     if (!m || W < 150 || H < 80) return;
-    if (secret(m)) { box.replaceChildren(h('p', { class: 'ymp-mut ymp-empty' }, h('span', {}, 'Доход скрыт. ', btn({ class: 'ymp-link', 'data-k': 'unhide', onclick: () => set({ hide: false }) }, 'Показать')))); return; }
+    if (secret(m)) { box.replaceChildren(h('p', { class: 'ymp-mut ymp-empty' }, h('span', {}, T('Доход скрыт. '), btn({ class: 'ymp-link', 'data-k': 'unhide', onclick: () => set({ hide: false }) }, T('Показать'))))); return; }
     const w = C.windowOf(m, around()), g = groupNow(), bs = C.buckets(w.from, w.to, g), n = bs.length;
     const canSmooth = g === 'day' && n >= 21 && !m.level, smooth = canSmooth && ((big ? st.smooth : null) ?? (m.noisy || n > 45));
     const val = (map, b, weight) => (m.level ? map.get(b[b.length - 1]) ?? null : C.avg(map, b, weight));
@@ -624,7 +625,7 @@
     const prevV = one ? bs.map((b) => (smooth ? roll(one.map, shift(b[0]), one.w) : val(one.map, b.map(shift), one.w))) : [];
     const hasPrev = !!one && prevV.filter(C.isNum).length >= n * 0.7, multi = lines.filter((l) => l.show).length > 2;
     const prev = hasPrev && st.prev && one.show && !multi, dl = leadsOn(m);
-    const leads = m.leaders.map((l, i) => ({ ...l, label: 'Лидеры: ' + l.label, cls: 'ymp-l' + (i % 2 + 1), v: bs.map((b) => val(l.map, b)) })).map((l) => ({ ...l, show: shownNow(m, l.label, dl) }));
+    const leads = m.leaders.map((l, i) => ({ ...l, label: T('Лидеры: ') + l.label, cls: 'ymp-l' + (i % 2 + 1), v: bs.map((b) => val(l.map, b)) })).map((l) => ({ ...l, show: shownNow(m, l.label, dl) }));
 
     const faint = smooth && big;
     const shown = lines.filter((l) => l.show);
@@ -633,16 +634,16 @@
     const max = vals.length ? Math.max(...vals) : 1;
     if (min < max * 0.6 || m.absent) min = 0;
     const tk = C.ticks(min, max, big ? 4 : 3), lo = tk[0], hi = tk[tk.length - 1], tickText = (t) => C.num(t) + (m.unit === '%' ? '%' : '');
-    const L = Math.max(36, Math.max(...tk.map((t) => tickText(t).length)) * 6.6 + 14), R = 20, T = 10, B = 24, iw = W - L - R, ih = H - T - B;
-    const x = (i) => (n === 1 ? L + iw / 2 : L + (i * iw) / (n - 1)), y = (v) => T + ih - ((v - lo) / (hi - lo)) * ih;
-    if (!vals.length) { box.replaceChildren(h('p', { class: 'ymp-mut ymp-empty' }, m.id === 'arppu' ? 'За этот период никто ничего не купил.' : 'За этот период данных нет.')); return; }
-    const svg = s('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, tabindex: 0, role: 'img', 'data-k': 'c' + m.id, 'aria-label': `${m.name}. Стрелками влево и вправо можно читать значения.` });
+    const L = Math.max(36, Math.max(...tk.map((t) => tickText(t).length)) * 6.6 + 14), R = 20, TOP = 10, B = 24, iw = W - L - R, ih = H - TOP - B;
+    const x = (i) => (n === 1 ? L + iw / 2 : L + (i * iw) / (n - 1)), y = (v) => TOP + ih - ((v - lo) / (hi - lo)) * ih;
+    if (!vals.length) { box.replaceChildren(h('p', { class: 'ymp-mut ymp-empty' }, m.id === 'arppu' ? T('За этот период никто ничего не купил.') : T('За этот период данных нет.'))); return; }
+    const svg = s('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, tabindex: 0, role: 'img', 'data-k': 'c' + m.id, 'aria-label': T`${m.name}. Стрелками влево и вправо можно читать значения.` });
 
     if (g === 'day' && n > 7 && n <= 100) bs.forEach((b, i) => {
       const wd = new Date(b[0] + 'T00:00:00Z').getUTCDay(), step = iw / (n - 1);
-      if (wd === 0 || wd === 6) { const a = Math.max(L, x(i) - step / 2), z = Math.min(L + iw, x(i) + step / 2); svg.append(s('rect', { class: 'ymp-we', x: a, y: T, width: z - a, height: ih })); }
+      if (wd === 0 || wd === 6) { const a = Math.max(L, x(i) - step / 2), z = Math.min(L + iw, x(i) + step / 2); svg.append(s('rect', { class: 'ymp-we', x: a, y: TOP, width: z - a, height: ih })); }
     });
-    const text = (t, a) => { const e = s('text', { class: 'ymp-ax', ...a }); e.textContent = t; return e; };
+    const text = (t, a) => { const e = s('text', { class: 'ymp-ax', ...a }); e.textContent = T(t); return e; };
     for (const t of tk) svg.append(s('path', { class: 'ymp-gr', d: `M${L} ${Math.round(y(t)) + 0.5}H${L + iw}` }), text(tickText(t), { x: L - 8, y: y(t) + 4, 'text-anchor': 'end' }));
     // подписи через равное число точек, отсчёт от последней
     const step = Math.max(1, Math.ceil((n - 1) / Math.max(1, Math.floor(iw / 80))));
@@ -664,7 +665,7 @@
     // точка под графиком: в этот день что-то началось; черта от неё: сколько длилось
     const near = (events.get(gameId())?.list || []).filter((x) => x.start <= w.to && (x.end > x.start ? x.end : x.start) >= w.from), spot = (d) => bs.findIndex((b) => d <= b[b.length - 1]);
     if (st.marks && near.length) {
-      const base = T + ih, at = new Set();
+      const base = TOP + ih, at = new Set();
       for (const v of near) if (v.end > v.start) { const a = v.start < w.from ? 0 : spot(v.start), z = v.end > w.to ? n - 1 : spot(v.end); if (z > a) svg.append(s('path', { class: 'ymp-dur', d: `M${x(a)} ${base}H${x(z)}` })); }
       for (const v of near) if (v.start >= w.from) at.add(spot(v.start));
       for (const i of at) svg.append(s('circle', { class: 'ymp-mark', cx: x(i), cy: base, r: 4 }));
@@ -674,7 +675,7 @@
     const cross = s('path', { class: 'ymp-cross', d: '' }), tip = h('div', { class: 'ymp-tip', hidden: true });
     svg.append(cross);
     let cur = -1;
-    const mark = (i) => cross.setAttribute('d', i >= 0 && i < n ? `M${x(i)} ${T}V${T + ih}` : '');
+    const mark = (i) => cross.setAttribute('d', i >= 0 && i < n ? `M${x(i)} ${TOP}V${TOP + ih}` : '');
     const me = { box, big, at: (day) => mark(bs.findIndex((b) => b[0] <= day && day <= b[b.length - 1])), off: () => { tip.hidden = true; mark(-1); } };
     const others = () => (big ? [] : peers.filter((p) => p !== me && !p.big));
     const show = (i) => {
@@ -682,9 +683,9 @@
       const b = bs[cur], row = (cls, v, label) => h('div', { class: 'ymp-tr' }, lineKey(cls), h('b', {}, C.fmt(v, m.unit)), h('span', {}, label));
       mark(cur);
       others().forEach((p) => p.at(b[b.length - 1]));
-      tip.replaceChildren(h('div', { class: 'ymp-mut' }, b.length > 1 ? C.range(b[0], b[b.length - 1]) + ', в среднем за день' : C.fullDate(b[0])),
+      tip.replaceChildren(h('div', { class: 'ymp-mut' }, b.length > 1 ? C.range(b[0], b[b.length - 1]) + T(', в среднем за день') : C.fullDate(b[0])),
         ...shown.map((l) => row(l.cls, l.raw[cur], l.label)),
-        ...(faint && shown[0] ? [row(shown[0].cls, shown[0].v[cur], 'среднее за 7 дней')] : []),
+        ...(faint && shown[0] ? [row(shown[0].cls, shown[0].v[cur], T('среднее за 7 дней'))] : []),
         ...(prev ? [row('ymp-pv', val(one.map, b.map(shift), one.w), C.range(shift(b[0]), shift(b[b.length - 1])))] : []),
         ...leads.filter((l) => l.show || big).map((l) => row(l.cls, l.v[cur], l.label)), ...happened(b));
       tip.hidden = false;
@@ -694,7 +695,7 @@
     };
     const happened = (b) => {
       const all = st.marks ? going(b) : [], line = (t) => h('div', { class: 'ymp-tr ymp-ev' }, h('i'), h('span', {}, t.length > 64 ? t.slice(0, 62) + '…' : t));
-      return all.length ? [...all.slice(0, 4).map((x) => line(x.label)), ...(all.length > 4 ? [h('div', { class: 'ymp-mut' }, `и ещё ${all.length - 4}`)] : [])] : [];
+      return all.length ? [...all.slice(0, 4).map((x) => line(x.label)), ...(all.length > 4 ? [h('div', { class: 'ymp-mut' }, T`и ещё ${all.length - 4}`)] : [])] : [];
     };
     const hide = () => { me.off(); others().forEach((p) => p.off()); };
     svg.addEventListener('pointermove', (e) => { const r = svg.getBoundingClientRect(); show(n === 1 ? 0 : Math.round((((e.clientX - r.left) * W) / r.width - L) / (iw / (n - 1)))); });
@@ -714,9 +715,9 @@
     const chip = (label, on, cls, fn) => btn({ class: 'ymp-chip', 'aria-pressed': String(on), 'data-k': 'h' + label, onclick: fn }, cls ? lineKey(cls) : null, label);
     chipBox.replaceChildren(
       ...(lines.length > 1 ? lines.map((l) => chip(l.label, l.show, l.cls, () => flip(m.id, l.label, l.show))) : []),
-      ...(hasPrev && !multi ? [chip('Прошлый период', prev, 'ymp-pv', () => set({ prev: !st.prev }))] : []),
-      ...(near.length ? [chip('События', st.marks, null, () => set({ marks: !st.marks }))] : []),
-      ...(canSmooth ? [chip('Среднее за 7 дней', smooth, null, () => set({ smooth: !smooth }))] : []),
+      ...(hasPrev && !multi ? [chip(T('Прошлый период'), prev, 'ymp-pv', () => set({ prev: !st.prev }))] : []),
+      ...(near.length ? [chip(T('События'), st.marks, null, () => set({ marks: !st.marks }))] : []),
+      ...(canSmooth ? [chip(T('Среднее за 7 дней'), smooth, null, () => set({ smooth: !smooth }))] : []),
       ...leads.map((l) => chip(l.label, l.show, l.cls, () => flip(m.id, l.label, l.show))));
   }
 
@@ -745,8 +746,8 @@
     if (old) old.replaceWith(node); else insert(node);
     return node;
   }
-  const failed = (e) => h('div', { class: 'ymp ymp-dash ymp-wait' }, h('div', {}, h('p', {}, 'Консоль не отдала данные для графиков.'), h('span', { class: 'ymp-acts' },
-    e ? btn({ class: 'ymp-link', onclick: () => load(req) }, 'Повторить') : null, btn({ class: 'ymp-link', onclick: () => set({ on: false }) }, 'Открыть вид Яндекса'))));
+  const failed = (e) => h('div', { class: 'ymp ymp-dash ymp-wait' }, h('div', {}, h('p', {}, T('Консоль не отдала данные для графиков.')), h('span', { class: 'ymp-acts' },
+    e ? btn({ class: 'ymp-link', onclick: () => load(req) }, T('Повторить')) : null, btn({ class: 'ymp-link', onclick: () => set({ on: false }) }, T('Открыть вид Яндекса')))));
   let shown = '', stamp = 0, since = 0;          // stamp растёт при каждом явном изменении состояния
   const render = () => { stamp++; safeSync(); };
   const safeSync = () => { GUARD.zone('sync', sync); GUARD.watch(); };
@@ -838,7 +839,7 @@
     // доход скрыт, а вкладка целиком из сумм самой консоли: закрываем её всю
     const closed = !!page && st.hide && (SALES.includes(tab) || (!on && tab === 'adv'));
     html.classList.toggle('ymp-closed', closed);
-    if (closed) place(page, '.ymp-sales', 'x', () => h('div', { class: 'ymp ymp-card ymp-wait ymp-sales' }, h('span', {}, 'Доход скрыт. ', btn({ class: 'ymp-link', 'data-k': 'open', onclick: () => set({ hide: false }) }, 'Показать'))), (n) => list.after(n));
+    if (closed) place(page, '.ymp-sales', 'x', () => h('div', { class: 'ymp ymp-card ymp-wait ymp-sales' }, h('span', {}, T('Доход скрыт. '), btn({ class: 'ymp-link', 'data-k': 'open', onclick: () => set({ hide: false }) }, T('Показать')))), (n) => list.after(n));
     else document.querySelector('.ymp-sales')?.remove();
     document.querySelectorAll('.ymp-dash,.ymp-periods,.ymp-tools').forEach((n) => { if (!live || !root.contains(n)) n.remove(); });
     if (!live) { since = 0; syncZoom(null); return refocus(active); }
