@@ -12,27 +12,41 @@
   // ---------- что и откуда берём ----------
   const DRAFT = /чернов|draft/i, LIVE = ['active', 'published', 'scheduled', 'checking'];
   const list = (x) => { if (!Array.isArray(x)) throw new Error('незнакомый ответ'); return x; };
+  // Как дела у теста или акции: bad не приняли, wait ждёт проверки, soon ещё не началось, run идёт. Слова точнее цвета: у «Ожидает запуска» и «Ожидает проверки» он один.
+  const MOODS = ['bad', 'wait', 'run', 'soon'];
+  const moodOf = (text, tone) => (/отклон|отказ|не\s?принят|не прош|reject|declin/i.test(text) ? 'bad' : /заплан|ожида\S* (запуск|начал|старт)|schedul/i.test(text) ? 'soon' : /провер|модерац|ожида|рассм|review|moderat|check|pending|wait/i.test(text) ? 'wait' : tone === 'danger' ? 'bad' : tone === 'warning' ? 'wait' : 'run');
+  // Отказ показываем, только если тест на наших глазах был живым: старые отказы из истории не всплывают.
+  // Открыли раздел с этим тестом: ответ читается без прошлого (old), и отметка об отказе уходит.
+  const lost = (all, old) => all.filter((x) => x.mood === 'bad' && old?.some((o) => o[4] === x.id));
+  const when = (word, v) => { const d = iso(v); return d ? word + ' ' + day(d) : ''; };
   const KINDS = {
     media: {
-      name: 'Креативы', one: 'A/B-тест креативов', tone: 1, hash: 'abt', api: 'ab-media', ask: { page: 1, copyEnglish: true },
+      name: 'Креативы', one: 'A/B-тест креативов', hash: 'abt', api: 'ab-media', ask: { page: 1, copyEnglish: true },
       icon: 'M3.5 3h9a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM2.5 11l3-3 2.3 2.3 1.9-1.9 3.8 3.8M10.6 6h.01',
-      read(j) {
-        const open = new Set((j.audiences || []).map((a) => String(a.experimentId)));
-        return list(j.experiments).filter((e) => !e.stopped && (e.started || open.has(String(e.id))) && !DRAFT.test(e.status)).map((e) => ['', e.status || '', e.started ? 'с ' + e.started : '']);
+      all: (j) => list(j.experiments).map((e) => ({ e, id: String(e.id), title: '', text: e.status || '', mood: moodOf(e.status || '', e.statusTone) })),
+      read(j, old) {
+        const open = new Set((j.audiences || []).map((a) => String(a.experimentId))), all = this.all(j);
+        const live = all.filter(({ e, id }) => !e.stopped && (e.started || open.has(id)) && !DRAFT.test(e.status));
+        return [...new Set([...live, ...lost(all, old)])].map((x) => ['', x.text, x.mood === 'wait' ? when('подан', x.e.created) : x.mood === 'bad' ? '' : when('с', x.e.started), 0, x.id, x.mood]);
       }
     },
     build: {
-      name: 'Сборки', one: 'A/B-тест сборки', tone: 3, hash: 'build-exp', api: 'ab-build', ask: { presentation: 'admin-actions', page: 1 },
+      name: 'Сборки', one: 'A/B-тест сборки', hash: 'build-exp', api: 'ab-build', ask: { presentation: 'admin-actions', page: 1 },
       icon: 'M8 1.8 13.5 4.9v6.2L8 14.2 2.5 11.1V4.9ZM2.5 4.9 8 8l5.5-3.1M8 8v6.2',
-      read(j) {
-        const all = list(j.experiments), e = j.activeId ? all.find((x) => String(x.id) === String(j.activeId)) || {} : null;
-        return e && !DRAFT.test(e.status) ? [[e.title || '', e.status || '', '']] : [];
+      all: (j) => list(j.experiments).map((e) => ({ e, id: String(e.id), title: e.title || '', text: e.status || '', mood: moodOf(e.status || '', e.tone) })),
+      read(j, old) {
+        const all = this.all(j), id = j.activeId ? String(j.activeId) : '', on = id ? all.find((x) => x.id === id) || { e: {}, id, title: '', text: '', mood: 'run' } : null;
+        return [...new Set([...(on && !DRAFT.test(on.text) ? [on] : []), ...lost(all, old)])].map((x) => [x.title, x.text, x.mood === 'wait' ? when('подан', x.e.created) : '', 0, x.id, x.mood]);
       }
     },
     promo: {
-      name: 'Акции', one: 'Акция', tone: 5, hash: 'promos', api: 'game-promos', ask: { pageSize: 50 },
+      name: 'Акции', one: 'Акция', hash: 'promos', api: 'game-promos', ask: { pageSize: 50 },
       icon: 'M8.4 2.5h4.1a1 1 0 0 1 1 1v4.1L7.7 13.4a1 1 0 0 1-1.4 0L2.6 9.7a1 1 0 0 1 0-1.4ZM10.8 5.2h.01',
-      read: (j) => list(j.rows).filter((r) => LIVE.includes(r.status)).map((r) => [r.title || '', r.statusLabel || '', '', r.endTime || 0])
+      all: (j) => list(j.rows).map((e) => ({ e, id: String(e.id), title: e.title || '', text: e.statusLabel || '', mood: { rejected: 'bad', checking: 'wait' }[e.status] || (e.status === 'scheduled' || e.startTime > now() ? 'soon' : 'run') })),
+      read(j, old) {
+        const all = this.all(j);
+        return [...new Set([...all.filter((x) => LIVE.includes(x.e.status)), ...lost(all, old)])].map((x) => [x.title, x.text, x.mood === 'soon' && x.e.startTime ? 'с ' + day(new Date(x.e.startTime * 1000).toISOString()) : '', x.mood === 'bad' ? 0 : x.e.endTime || 0, x.id, x.mood]);
+      }
     },
     dates: {
       read(j) {
@@ -110,7 +124,7 @@
   function recall(org) {
     let n = {};
     try { n = JSON.parse(localStorage.getItem(NEWS))?.[org] || {}; } catch { /* пусто */ }
-    return { org, read: n.read || 0, base: n.base || {}, log: (Array.isArray(n.log) ? n.log : []).filter((x) => Date.now() - x.at < 336 * HOUR), open: false };
+    return { org, read: n.read || 0, base: n.base || {}, log: (Array.isArray(n.log) ? n.log : []).map((x) => ({ ...x, r: x.r ?? (x.at <= (n.read || 0) ? 1 : 0) })).filter((x) => !x.r || Date.now() - x.at < 336 * HOUR) };
   }
   function save() {
     saving ||= setTimeout(() => {
@@ -118,12 +132,13 @@
       try { const { org, read, base, log } = news; localStorage.setItem(NEWS, JSON.stringify({ ...JSON.parse(localStorage.getItem(NEWS) || '{}'), [org]: { read, base, log } })); } catch { /* нет места */ }
     }, 300);
   }
-  const say = (id, hash, text, tone) => { news.log = [{ at: Date.now(), id, hash, text, tone }, ...news.log].slice(0, 60); save(); };
+  const say = (id, hash, text, tone) => { news.log = [{ at: Date.now(), id, hash, text, tone, r: 0 }, ...news.log].slice(0, 150); save(); };
   function meet(r) {
     const id = String(r.id), had = news.base[id], s = (r.statuses || []).map((x) => x.label).join(', ');
     rows.set(id, r);
     const rate = RATE.map(([k]) => { const v = parseFloat(String(r.ratings?.find((x) => x.id === k)?.value ?? '').replace(',', '.')); return Number.isNaN(v) ? null : v; });
-    if (!had) { news.base[id] = { s, rate }; save(); return; }
+    if (!had) { news.base[id] = { s, rate, t: r.title }; save(); return; }
+    if (had.t !== r.title) { had.t = r.title; save(); }      // название нужно ленте и там, где списка игр нет
     if (had.s !== s) { if (s) say(id, 'panel', 'Статус: ' + s); had.s = s; save(); }
     // рейтинг каждый день ходит на единицу туда-сюда, сообщаем со сдвига в три
     RATE.forEach(([, name], i) => {
@@ -133,11 +148,13 @@
       had.rate[i] = b; save();
     });
   }
-  function compare(id, k, old, fresh) {
+  function compare(id, k, old, fresh, j) {
     if (!RUN.includes(k) || !old) return;
-    const name = (x) => KINDS[k].one + (x[0] ? ` «${x[0]}»` : ''), has = (all, x) => all.some((y) => y[0] === x[0]);
-    for (const x of fresh) if (!has(old, x)) say(id, KINDS[k].hash, name(x) + ': ' + (x[1] || 'идёт').toLowerCase());
-    for (const x of old) if (!has(fresh, x)) say(id, KINDS[k].hash, name(x) + ': больше не идёт');
+    // записи до версии 4.20 были без номера, их узнаём по названию
+    const name = (x) => KINDS[k].one + (x[0] ? ` «${x[0]}»` : ''), twin = (all, x) => all.find((y) => (x[4] && y[4] ? y[4] === x[4] : y[0] === x[0]));
+    const tell1 = (x, text, mood) => say(id, KINDS[k].hash, name(x) + ': ' + text.toLowerCase(), mood === 'bad' ? -1 : mood === 'run' ? 1 : 0);
+    for (const x of fresh) { const was = twin(old, x); if (!was || was[1] !== x[1]) tell1(x, x[1] || 'идёт', x[5]); }
+    for (const x of old) if (!twin(fresh, x) && x[5] !== 'bad') { const end = x[4] && KINDS[k].all(j).find((y) => y.id === x[4]); tell1(x, end && end.text && end.text !== x[1] ? end.text : 'больше не идёт', end?.mood === 'bad' ? 'bad' : ''); }
   }
   let timer = 0;
   const again = () => { timer ||= setTimeout(() => { timer = 0; kit?.again(); }, 150); };
@@ -147,7 +164,7 @@
     if (o.busy || now < o.halt || !ctx.idle) return;
     // у удалённой игры спрашивать нечего
     for (const id of ids) if (dead(id)) for (const [k, x] of [['dates', ['', '']], ['rev', { n: 0, total: null }], ['met', {}], ...RUN.map((r) => [r, []])]) (o.by[id] ||= {})[k] ||= [0, x];
-    for (const id of ids) if (rows.get(id)?.canOpen !== false && !dead(id)) for (const k of need) { const x = o.by[id]?.[k]; if (!x || (k === 'rev' && (x[1].total === undefined || (x[1].n && !x[1].fresh))) || now - x[0] > (k === 'dates' ? 12 : k === 'rev' || x[1].length ? 1 : 3) * HOUR) todo.push([id, k]); }
+    for (const id of ids) if (rows.get(id)?.canOpen !== false && !dead(id)) for (const k of need) { const x = o.by[id]?.[k]; if (!x || (k === 'rev' && (x[1].total === undefined || (x[1].n && !x[1].fresh))) || (RUN.includes(k) && x[1].some((y) => !y[5])) || now - x[0] > (k === 'dates' ? 12 : k === 'rev' || x[1].length ? 1 : 3) * HOUR) todo.push([id, k]); }
     if (!todo.length) return;
     const late = (k) => (k === 'rev' ? 2 : k === 'met' ? 1 : 0);
     todo.sort((a, b) => late(a[1]) - late(b[1]));      // метрики и отзывы последними, чтобы не задерживать тесты и даты
@@ -158,7 +175,7 @@
         const [id, k] = x, K = KINDS[k];
         try {
           const j = await (K.api ? get(K.api, { game: id, ...K.ask }) : get(`games/${id}/published`, {}, { 'X-Console-Version-Layout': '1', 'X-Console-Archive-Actions': '1' })), old = o.by[id]?.[k]?.[1], fresh = K.read(j, old);
-          if (o === own) compare(id, k, old, fresh);
+          if (o === own) compare(id, k, old, fresh, j);
           note(o, id, k, fresh);
         } catch (e) {
           if (e.status === 403 || e.status === 404) note(o, id, k, k === 'dates' ? ['', ''] : k === 'rev' ? { n: 0, total: null } : k === 'met' ? {} : []);
@@ -523,6 +540,30 @@
     go();
   }
   const tell = (id, k) => items(id, k).map(([title, status, more, end]) => [KINDS[k].one + (title ? ` «${title}»` : ''), [status, more, end ? 'до ' + day(new Date(end * 1000).toISOString()) : ''].filter(Boolean).join(', ')].filter(Boolean).join(': ')).join('\n');
+  // Цвет значка: важнее то, что требует внимания
+  const mood = (x) => x[5] || moodOf(x[1] || ''), worst = (id, k) => MOODS.find((m) => items(id, k).some((x) => mood(x) === m)) || 'run';
+  // Карточка у значков: всё, что идёт у игры, словами. Появляется по наведению и с клавиатуры, сама мышь не ловит.
+  let hint = null, soon = 0;
+  function shut() { clearTimeout(soon); soon = 0; hint?.remove(); hint = null; }
+  function show(at) {
+    const id = at.dataset.id, all = kinds(id).flatMap((k) => items(id, k).map((x) => [k, x]));
+    if (!at.isConnected || !all.length) return;
+    shut();
+    hint = h('div', { class: 'ymp ymp-runcard', role: 'tooltip' }, all.slice(0, 6).map(([k, x]) => h('div', { class: 'ymp-s-' + mood(x) }, h('span', { class: 'ymp-run' }, NAV.icon(KINDS[k].icon)),
+      h('span', {}, h('b', {}, KINDS[k].one + (x[0] ? ` «${x[0]}»` : '')), h('span', { class: 'ymp-mut' }, h('i', {}, x[1] || 'Идёт'), [x[2], x[3] ? 'до ' + day(new Date(x[3] * 1000).toISOString()) : ''].filter(Boolean).map((v) => ', ' + v).join(''))))));
+    hint.ympAt = at;
+    document.body.append(hint);
+    const r = at.getBoundingClientRect(), w = hint.offsetWidth, tall = hint.offsetHeight, low = r.bottom + 8;
+    hint.style.left = Math.max(8, Math.min(r.left - 8, document.documentElement.clientWidth - w - 8)) + 'px';
+    hint.style.top = (low + tall > innerHeight - 8 ? Math.max(8, r.top - 8 - tall) : low) + 'px';
+  }
+  const runsAt = (n) => (kit?.st.on ? n?.closest?.('.games-table .ymp-runs') : null);
+  document.addEventListener('pointerover', (e) => { const at = runsAt(e.target); if (at && e.pointerType !== 'touch' && !at.contains(e.relatedTarget)) { clearTimeout(soon); soon = setTimeout(show, hint ? 0 : 120, at); } });
+  document.addEventListener('pointerout', (e) => { const at = runsAt(e.target); if (at && !at.contains(e.relatedTarget)) shut(); });
+  document.addEventListener('focusin', (e) => { const at = runsAt(e.target); if (at && e.target.matches(':focus-visible')) show(at); });
+  document.addEventListener('focusout', (e) => { if (runsAt(e.target)) shut(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && hint) shut(); });
+  addEventListener('scroll', () => { if (hint) shut(); }, { capture: true, passive: true });
   function cell(id, k) {
     if (!id) return h('span', { class: 'ymp-bone w0' });
     if (k === 'inc') return ctx.income(id);
@@ -535,11 +576,11 @@
       return h('a', { class: 'ymp-revs', href: `/console/games/${id}#reviews`, title, 'aria-label': title, 'data-k': 'rev' + id, onclick: (e) => jump(e, id, 'reviews') }, x.total ? h('span', {}, C.num(x.total)) : null, x.n ? h('span', { class: 'ymp-new' }, plus(x.n)) : null);
     }
     if (k === 'run' && !kinds(id).length) return h('span', { class: 'ymp-mut', title: known(id) ? 'Сейчас ничего не идёт' : 'Загружается' }, known(id) ? '—' : '…');
-    if (k === 'run') return h('div', { class: 'ymp-runs' }, kinds(id).map((x) => h('a', { class: `ymp-run ymp-t${KINDS[x].tone}`, href: `/console/games/${id}#${KINDS[x].hash}`, title: tell(id, x), 'aria-label': tell(id, x), 'data-k': x + id, onclick: (e) => jump(e, id, KINDS[x].hash) }, NAV.icon(KINDS[x].icon))));
+    if (k === 'run') return h('div', { class: 'ymp-runs', 'data-id': id }, kinds(id).map((x) => h('a', { class: `ymp-run ymp-s-${worst(id, x)}`, href: `/console/games/${id}#${KINDS[x].hash}`, 'aria-label': tell(id, x), 'data-k': x + id, onclick: (e) => { shut(); jump(e, id, KINDS[x].hash); } }, NAV.icon(KINDS[x].icon))));
     const d = own.by[id]?.dates?.[1], v = d?.[k === 'add' ? 0 : 1];
     return v ? h('span', { title: k === 'add' ? 'Первая публикация' : 'Последнее изменение' }, day(v)) : h('span', { class: 'ymp-mut' }, d ? '—' : '…');
   }
-  const sigOf = (id, k) => (!id ? 'x' : k === 'inc' ? ctx.incomeSig(id) : k === 'week' ? ctx.weekSig(id) : k === 'rev' ? [own.by[id]?.rev?.[1].n, own.by[id]?.rev?.[1].total].join() : MET.includes(k) ? [String(measure(id, k)), measure(id, k) === undefined, kit.st.hide].join('|') : k === 'run' ? known(id) + RUN.map((x) => tell(id, x)).join('|') : String(own.by[id]?.dates?.[1]));
+  const sigOf = (id, k) => (!id ? 'x' : k === 'inc' ? ctx.incomeSig(id) : k === 'week' ? ctx.weekSig(id) : k === 'rev' ? [own.by[id]?.rev?.[1].n, own.by[id]?.rev?.[1].total].join() : MET.includes(k) ? [String(measure(id, k)), measure(id, k) === undefined, kit.st.hide].join('|') : k === 'run' ? known(id) + RUN.map((x) => tell(id, x) + (items(id, x).length ? worst(id, x) : '')).join('|') : String(own.by[id]?.dates?.[1]));
   function fill(tr, cols, tag) {
     const id = tag === 'td' ? idOf(tr) : 'head', kind = tag === 'th' ? 'header-cell' : 'cell';
     for (const old of tr.querySelectorAll(':scope > .ymp-gcell')) if (!cols.includes(old.dataset.c)) old.remove();
@@ -573,6 +614,16 @@
     single = cols.reduce((a, k) => a + (k === 'status' && wordy ? wordy : title1(k)), 240 + 52) <= w;
     if (!table.ympWide) { table.ympWide = new ResizeObserver(() => { if (table.isConnected && kit?.st.on && Math.abs(table.clientWidth - table.ympWas) > 1) kit.again(); }); table.ympWide.observe(table); }
     table.ympWas = w;
+  }
+  // Под названием: ID, ссылка и переход в каталог. Родную подпись с ID не трогаем, её прячет оформление.
+  function under(tr) {
+    const id = idOf(tr), at = id && tr.querySelector('.game-title'), old = tr.querySelector('.ymp-gid');
+    if (!at) { old?.remove(); return; }
+    const words = rows.get(id)?.statuses?.map((x) => x.label) || [...tr.querySelectorAll('.game-status-label, [data-ymp-col="status"] .g-label')].map((n) => n.textContent.trim());
+    const live = words.some((x) => STATE.find(([, re]) => re.test(x))?.[0] === 'live' && !/не\s?опублик|not publish/i.test(x)), sig = id + live;
+    if (old?.dataset.sig === sig && old.parentElement === at) return;
+    old?.remove();
+    const box = NAV.inrow(id, live); box.dataset.sig = sig; at.append(box);
   }
   function badge(tr) {
     for (const n of tr.querySelectorAll('.game-status-label, [data-ymp-col="status"] .g-label')) {
@@ -663,15 +714,15 @@
     kit = k; ({ h, btn } = k); ctx = c;
     const html = document.documentElement, root = document.querySelector('main .games-page'), table = root?.querySelector('.games-table');
     if (!root || !c.on || !sess) {
-      drop();
-      root?.querySelectorAll('.ymp-gcell, .ymp-sort, .ymp-cfg, .ymp-only, .ymp-view, .ymp-news, .ymp-inbox').forEach((n) => n.remove());
+      drop(); shut();
+      root?.querySelectorAll('.ymp-gcell, .ymp-gid, .ymp-sort, .ymp-cfg, .ymp-only, .ymp-view').forEach((n) => n.remove());
       root?.querySelector('.games-table')?.removeAttribute('data-ymp-dense'); shorten(table?.querySelector('thead > tr'), false); table?.querySelectorAll('thead th').forEach((th) => quiet(th, false));
       root?.querySelectorAll('[data-ymp-st]').forEach((n) => { delete n.dataset.ympSt; n.removeAttribute('title'); });
       root?.querySelectorAll('.games-filters [data-ymp-off]').forEach((n) => n.removeAttribute('data-ymp-off'));
       root?.querySelector('.games-filters')?.removeAttribute('data-ymp-mix');
       root?.querySelectorAll('tbody > tr').forEach((r) => { r.style.removeProperty('order'); r.removeAttribute('data-ymp-off'); });
       html.style.removeProperty('--ymp-gt'); lined = '';
-      if (!root) document.querySelectorAll('#ymp-cols, #ymp-only, #ymp-view, #ymp-news, #ymp-inbox').forEach((n) => n.remove());
+      if (!root) document.querySelectorAll('#ymp-cols, #ymp-only, #ymp-view').forEach((n) => n.remove());
       for (const id of Object.keys(COLS)) html.classList.remove('ymp-no-' + id);
       // вид Яндекса: если показана собранная нами страница, просим консоль вернуть свою
       const now = root && !c.on ? [...root.querySelectorAll('.games-table tbody > tr')].map(idOf).filter(Boolean).join() : '';
@@ -699,7 +750,7 @@
       const wide = (id) => (id === 'status' && wordy ? `minmax(${wordy}px, .9fr)` : single ? WIDE[id].replace(/\d+/, title1(id)) : dense ? WIDE[id].replace(/\d+/, (n) => n - 8) : WIDE[id]);
       const mid = tr ? [...tr.children].slice(1, -1).map((th) => th.dataset.c || THEIRS.find((k) => native(tr, k) === th) || '').filter((k) => !k || cols.includes(k)) : cols;
       html.style.setProperty('--ymp-gt', [dense ? 'minmax(196px, 3fr)' : 'minmax(136px, 3fr)', ...mid.map((k) => (k ? wide(k) : 'minmax(84px, 1fr)')), '52px'].join(' '));
-      trs.forEach((r) => { fill(r, cols, 'td'); badge(r); });
+      trs.forEach((r) => { fill(r, cols, 'td'); badge(r); under(r); });
     };
     const cap = tr?.getBoundingClientRect().height;
     if (tr && lined && real.length && lined !== look && !calm()) part(tr, trs, lay); else lay();
@@ -723,7 +774,9 @@
     if (sig === last || last.split('|')[0] !== real.join()) settle(); else glide(trs, settle);
     last = sig;
 
-    filter(root, all); columns(root); changes(root); inbox(root); remember(); if (real.length) land(at);
+    root.querySelectorAll('article[data-qa^="game-"]').forEach(under);   // на телефоне вместо строк карточки
+    if (hint && !hint.ympAt.isConnected) shut();   // строку перерисовали
+    filter(root, all); columns(root); remember(); if (real.length) land(at);
     const [askQ, askF] = at ? at.key.split(/\|(?=[^|]*$)/) : ['', ''], deep = !!at && !askF && buried();
     if (deep && !crew(askQ, '') && lists.get(at.key) && !at.dug) { at.dug = true; grave(askQ).then(again, () => {}); }
     if (at?.paged && !lists.get(at.key)) { if (!at.sent) { at.sent = true; roster(at.q, at.total).then(again, () => {}); } }
@@ -821,34 +874,94 @@
     pop('ymp-view', 'Вид таблицы', [packs.map((x) => [x.id, x.name, say(x)]), pack.id, dirty && pack.mine].join('|'), 'left', () => [h('span', { class: 'ymp-setname' }, 'Мои: игры и столбцы'), ...mine.map(one), h('span', { class: 'ymp-setname' }, 'Готовые: только столбцы'), ...packs.filter((x) => !x.mine).map(one),
       dirty && pack.mine ? h('div', { class: 'ymp-packrow' }, btn({ 'data-k': 'vback', title: `Вернуть «${pack.name}», как было сохранено`, onclick: () => wear(pack) }, 'Отменить'), btn({ class: 'ymp-packsave', 'data-k': 'vsave', title: `Запомнить столбцы, фильтр и сортировку в «${pack.name}»`, onclick: save }, 'Сохранить')) : null].filter(Boolean));
   }
-  // «Что изменилось»: кнопки нет, пока ничего не случилось. Открыли список: прочитано, при следующем заходе кнопка уйдёт.
   const BELL = 'M4 11.5V7a4 4 0 0 1 8 0v4.5M2.5 11.5h11M6.7 13.8h2.6';
-  function changes(root) {
-    const find = root.querySelector('.games-search'), row = find?.parentElement, log = news.log.filter((x) => rows.has(x.id)), fresh = log.filter((x) => x.at > news.read).length;
-    if (!row || !log.length || (!fresh && !news.open)) { root.querySelector('.ymp-news')?.remove(); if (!news.open) document.getElementById('ymp-news')?.remove(); return; }
-    kit.place(row, '.ymp-news', String(fresh), () => btn({ class: 'ymp ymp-news', 'data-k': 'news', popovertarget: 'ymp-news', title: 'Что изменилось с прошлого раза', 'aria-label': 'Что изменилось' + (fresh ? ': ' + fresh : '') }, NAV.icon(BELL), fresh ? String(fresh) : null), (n) => find.after(n));
-    pop('ymp-news', 'Что изменилось', JSON.stringify(log.map((x) => [x.at, x.id, x.text])), 'left', () => [h('span', { class: 'ymp-setname' }, 'Что изменилось'), ...log.map((x) => h('a', { class: 'ymp-change', href: `/console/games/${x.id}#${x.hash}`, onclick: (e) => { document.getElementById('ymp-news').hidePopover(); jump(e, x.id, x.hash); } },
-      h('b', {}, rows.get(x.id).title), h('span', { class: 'ymp-mut' }, day(new Intl.DateTimeFormat('sv-SE').format(x.at))), h('span', { class: x.tone ? 'ymp-d' : 'ymp-mut', 'data-tone': x.tone || null }, x.text)))]);
-    const n = document.getElementById('ymp-news');
-    if (!n.ympTap) { n.ympTap = true; n.addEventListener('toggle', (e) => { if (e.newState === 'open') { news.read = Date.now(); news.open = true; save(); } else if (n.isConnected) kit.again(); }); }
+  // ---------- уведомления ----------
+  // Один колокольчик в шапке, рядом с названием студии, на всех страницах. В ленте перемены из news.log и новые отзывы.
+  // Прочитанное остаётся в ленте две недели, отметка r хранится у каждой записи.
+  const TALK = 'M8 2.8c3.2 0 5.7 2 5.7 4.7S11.2 12.2 8 12.2c-.7 0-1.3-.1-1.9-.3L3 13.2l.8-2.5C2.8 9.9 2.3 8.8 2.3 7.5 2.3 4.8 4.8 2.8 8 2.8Z', STAR = 'M8 2.3l1.7 3.6 3.9.5-2.9 2.7.8 3.9L8 11.1 4.5 13l.8-3.9L2.4 6.4l3.9-.5Z', PAPER = 'M4.5 2.5h4.7l2.8 2.8v7.2a1 1 0 0 1-1 1H4.5a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1ZM6 8h4M6 10.5h3';
+  const FEED = [['', 'Все'], ['rev', 'Отзывы'], ['run', 'Тесты и акции'], ['rate', 'Рейтинг'], ['stat', 'Статус']];
+  const feedOf = (x) => (x.hash === 'reviews' ? 'rev' : x.hash !== 'panel' ? 'run' : /^Рейтинг/.test(x.text) ? 'rate' : 'stat');
+  const nameOf = (id) => rows.get(id)?.title || news.base[id]?.t || '';
+  const lookOf = (x) => {
+    const kind = feedOf(x), text = x.text.slice(x.text.indexOf(': ') + 2);
+    if (kind === 'rev') return [TALK, 'soon'];
+    const mood = x.tone > 0 ? 'run' : x.tone < 0 || /исправл/i.test(text) ? 'bad' : kind === 'rate' || /больше не|заверш|законч|останов|снят|архив|удал|чернов/i.test(text) ? 'soon' : moodOf(text);
+    return [kind === 'run' ? KINDS[RUN.find((k) => KINDS[k].hash === x.hash)]?.icon || PAPER : kind === 'rate' ? STAR : PAPER, mood];
+  };
+  // Открыли ленту: всё прочитано, число сразу уходит. Точки у нового (glow) остаются, пока лента открыта.
+  let kindNow = '', gameNow = '', took = new Set(), glow = new Set();
+  // новые отзывы переносим в ленту; раздел отзывов открыли: они прочитаны и здесь
+  function gather() {
+    let moved = false;
+    for (const [id, x] of Object.entries(own.by)) {
+      const rev = x.rev?.[1];
+      if (!rev) continue;
+      if (!rev.n) { for (const y of news.log) if (y.id === id && y.hash === 'reviews' && !y.r) { y.r = 1; moved = true; } continue; }
+      for (const [t, stars, text] of rev.fresh || []) {
+        const key = [id, t, text.slice(0, 24)].join('|');
+        if (took.has(key)) continue;
+        took.add(key);
+        if (news.log.some((y) => y.key === key)) continue;
+        news.log.push({ at: t || Date.now(), id, hash: 'reviews', text, stars, key, r: 0 }); moved = true;
+      }
+    }
+    if (moved) { news.log.sort((a, b) => b.at - a.at); news.log = news.log.slice(0, 150); save(); }
   }
-  // Новые отзывы всех игр одним списком. Кнопки нет, пока нет новых; «Прочитано» снимает отметки сразу у всех игр.
-  const TALK = 'M8 2.8c3.2 0 5.7 2 5.7 4.7S11.2 12.2 8 12.2c-.7 0-1.3-.1-1.9-.3L3 13.2l.8-2.5C2.8 9.9 2.3 8.8 2.3 7.5 2.3 4.8 4.8 2.8 8 2.8Z';
-  function inbox(root) {
-    const find = root.querySelector('.games-search'), ids = [...rows.keys()].filter((id) => own.by[id]?.rev?.[1].fresh?.length && own.by[id].rev[1].n), sum = ids.reduce((a, id) => a + own.by[id].rev[1].n, 0);
-    if (!find || !sum) { root.querySelector('.ymp-inbox')?.remove(); document.getElementById('ymp-inbox')?.remove(); return; }
-    const name = 'Новые отзывы: ' + sum;
-    kit.place(find.parentElement, '.ymp-inbox', String(sum), () => btn({ class: 'ymp ymp-inbox', 'data-k': 'inbox', popovertarget: 'ymp-inbox', title: name, 'aria-label': name }, NAV.icon(TALK), String(sum)), (n) => (root.querySelector('.ymp-news') || find).after(n));
-    const all = ids.flatMap((id) => own.by[id].rev[1].fresh.map((x) => [id, ...x])).sort((a, b) => b[1] - a[1]);
-    pop('ymp-inbox', 'Новые отзывы', JSON.stringify(all.map((x) => [x[0], x[1]])), 'left', (n) => [
-      h('div', { class: 'ymp-inhead' }, h('span', { class: 'ymp-setname' }, 'Новые отзывы'), btn({ class: 'ymp-link', 'data-k': 'inread', onclick: () => {
-        n.hidePopover();
-        for (const id of ids) { const x = own.by[id].rev[1]; own.by[id].rev[1] = { ...x.last, n: 0, total: x.total }; }
-        keep(); kit.again();
-      } }, 'Прочитано')),
-      ...all.map(([id, t, stars, text]) => h('a', { class: 'ymp-change ymp-said', href: `/console/games/${id}#reviews`, onclick: (e) => { n.hidePopover(); jump(e, id, 'reviews'); } },
-        h('b', {}, rows.get(id).title), h('span', { class: 'ymp-mut' }, t ? day(new Intl.DateTimeFormat('sv-SE').format(t)) : ''),
-        h('span', {}, stars ? h('span', { class: 'ymp-stars', role: 'img', 'aria-label': `Оценка ${stars} из 5` }, '★'.repeat(Math.round(stars)), h('i', {}, '★'.repeat(Math.max(0, 5 - Math.round(stars))))) : null, text || h('span', { class: 'ymp-mut' }, 'Без текста'))))]);
+  function seenAll() {
+    const list = news.log.filter((x) => !x.r && nameOf(x.id));
+    if (!list.length) return;
+    for (const x of list) { x.r = 1; glow.add(x); }
+    for (const id of new Set(list.filter((x) => x.hash === 'reviews').map((x) => x.id))) { const v = own.by[id]?.rev?.[1]; if (v?.last) own.by[id].rev[1] = { ...v.last, n: 0, total: v.total }; else if (v) v.n = 0; }
+    save(); keep(); kit.again();
+  }
+  function bell(k) {
+    const context = document.querySelector('.topbar .header-context'), gear = document.querySelector('.topbar .ymp-gear'), had = document.querySelector('.ymp-bell');
+    const old = () => { had?.remove(); document.querySelectorAll('#ymp-bell, #ymp-bellgame').forEach((n) => n.remove()); };
+    if (!k.st.on || !sess || !(context?.getClientRects().length || gear)) { old(); return; }
+    kit ||= k; ({ h, btn } = k);
+    gather();
+    const all = news.log.filter((x) => nameOf(x.id)), fresh = all.filter((x) => !x.r).length, name = 'Уведомления' + (fresh ? ', новых: ' + fresh : '');
+    // без названия студии (на телефоне) колокольчик стоит у шестерёнки
+    const beside = context?.getClientRects().length ? [context, context.firstElementChild === had ? had?.nextElementSibling : context.firstElementChild] : [gear.parentElement, gear];
+    let b = had;
+    if (b?.dataset.n !== String(fresh)) { b = btn({ class: 'ymp ymp-icon ymp-bell', 'data-k': 'bell', 'data-n': String(fresh), popovertarget: 'ymp-bell', title: 'Уведомления', 'aria-label': name }, NAV.icon(BELL), fresh ? h('span', { class: 'ymp-bellnum' }, fresh > 99 ? '99+' : String(fresh)) : null); if (had) had.replaceWith(b); }
+    if (b.parentElement !== beside[0] || b.nextElementSibling !== beside[1]) beside[0].insertBefore(b, beside[1]);
+    const games = [...new Set(all.map((x) => x.id))].map((id) => [id, nameOf(id)]).sort((x, y) => x[1].localeCompare(y[1], 'ru'));
+    if (gameNow && !games.some(([id]) => id === gameNow)) gameNow = '';
+    const mine = all.filter((x) => !gameNow || x.id === gameNow), list = mine.filter((x) => !kindNow || feedOf(x) === kindNow), hot = (x) => !x.r || glow.has(x);
+    const pick = (f) => {
+      const at = () => document.querySelector('#ymp-bell .ymp-feed'), was = at()?.offsetHeight;
+      f(); if (at()) at().scrollTop = 0;
+      bell(k);
+      const next = at()?.offsetHeight;      // список короче или длиннее: окно плавно меняет высоту
+      if (was && next && was !== next && !calm()) at().animate([{ height: was + 'px' }, { height: next + 'px' }], MOVE);
+    };
+    const dated = (at) => { const d = new Intl.DateTimeFormat('sv-SE'), v = d.format(at); return v === d.format(Date.now()) ? 'Сегодня' : v === d.format(Date.now() - 864e5) ? 'Вчера' : day(v).replace(/\.$/, ''); };
+    const clock = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' });
+    const n = k.pop('ymp-bell', 'Уведомления', JSON.stringify([kindNow, gameNow, dated(Date.now() - 1728e5), games.length, all.map((x) => [x.at, x.id, hot(x), x.text])]), 'left', (box) => {
+      let last = '';
+      return [
+        h('div', { class: 'ymp-bellhead' }, h('b', {}, 'Уведомления'),
+          games.length > 1 ? btn({ class: 'ymp-link ymp-bellgame', 'data-k': 'bgame', popovertarget: 'ymp-bellgame' }, h('span', {}, gameNow ? nameOf(gameNow) : 'Все игры'), NAV.icon('M4.5 6.5 8 10l3.5-3.5')) : null),
+        h('div', { class: 'ymp-bellkinds', role: 'group', 'aria-label': 'Что показать' }, FEED.map(([id, label]) => { const c = mine.filter((x) => hot(x) && (!id || feedOf(x) === id)).length; return btn({ 'aria-pressed': String(kindNow === id), 'data-k': 'bk' + id, onclick: () => pick(() => { kindNow = id; }) }, label, c ? h('span', {}, String(c)) : null); })),
+        h('div', { class: 'ymp-feed' }, list.length ? list.flatMap((x) => {
+          const when = dated(x.at), [path, mood] = lookOf(x), rev = x.hash === 'reviews', stars = Math.round(x.stars || 0);
+          const row = h('a', { class: 'ymp-note ymp-s-' + mood, 'data-new': hot(x) ? '' : null, href: `/console/games/${x.id}#${x.hash}`, onclick: (e) => { box.hidePopover(); jump(e, x.id, x.hash); } },
+            h('span', { class: 'ymp-run' }, NAV.icon(path)),
+            h('span', { class: 'ymp-notetext' }, h('b', {}, nameOf(x.id)), h('span', { class: 'ymp-mut' }, rev && stars ? h('span', { class: 'ymp-stars', role: 'img', 'aria-label': `Оценка ${stars} из 5` }, '★'.repeat(stars), h('i', {}, '★'.repeat(Math.max(0, 5 - stars)))) : null, x.text || 'Без текста')),
+            h('span', { class: 'ymp-mut ymp-notetime' }, clock.format(x.at)));
+          const head = when !== last ? h('div', { class: 'ymp-noteday' }, when) : null;
+          last = when;
+          return head ? [head, row] : [row];
+        }) : h('p', { class: 'ymp-mut ymp-feednone' }, all.length ? 'Здесь ничего нет' : 'Пока ничего нового'))];
+    });
+    if (!n.ympTap) {
+      n.ympTap = true;
+      // открывается всегда со всем списком
+      n.addEventListener('beforetoggle', (e) => { if (e.newState === 'open' && (kindNow || gameNow)) { kindNow = gameNow = ''; bell(k); } });
+      n.addEventListener('toggle', (e) => { seenAll(); if (e.newState !== 'open') { glow.clear(); k.again(); } });
+    }
+    k.pop('ymp-bellgame', 'Игра', JSON.stringify([gameNow, games]), 'left', (box) => [['', 'Все игры'], ...games].map(([id, title]) => btn({ class: 'ymp-opt', 'aria-pressed': String(gameNow === id), 'data-k': 'bg' + id, onclick: () => { box.hidePopover(); pick(() => { gameNow = id; }); } }, h('span', {}, title))));
   }
   // Кнопка в начале строки, левее статусов. В меню, как в фильтрах магазинов: ничего не отмечено — видно всё, отмечено — видно только отмеченное.
   // Общая строка статусов остаётся простым переключателем, редкий «Архив» (раньше «Сняты с публикации») живёт только в меню.
@@ -914,5 +1027,5 @@
       ...build.filter((e) => e.created && !DRAFT.test(e.status)).map((e) => ({ start: iso(e.created), end: '', label: `Создан A/B-тест сборки${e.title ? ` «${e.title}»` : ''}` }))].filter((e) => e.start);
   }
 
-  Object.defineProperty(window, '__ympTable', { value: { sync, seen, wire, tests, reviews, plus, newRev, wants: (id) => shown(id) }, configurable: true });
+  Object.defineProperty(window, '__ympTable', { value: { sync, bell, seen, wire, tests, reviews, plus, newRev, wants: (id) => shown(id) }, configurable: true });
 })();

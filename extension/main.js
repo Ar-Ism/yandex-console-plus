@@ -764,7 +764,7 @@
       });
       document.body.append(n);
     }
-    if (n.dataset.sig !== sig) { const at = n.querySelector('.ymp-colset')?.scrollTop; n.dataset.sig = sig; n.replaceChildren(...make(n)); if (at) n.querySelector('.ymp-colset').scrollTop = at; }
+    if (n.dataset.sig !== sig) { const at = n.querySelector('.ymp-colset, .ymp-feed')?.scrollTop; n.dataset.sig = sig; n.replaceChildren(...make(n)); if (at) n.querySelector('.ymp-colset, .ymp-feed').scrollTop = at; }
     return n;
   }
   const kit = { st, set, h, s, btn, seg, place, pop, store, again: () => safeSync() };

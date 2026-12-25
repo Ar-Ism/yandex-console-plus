@@ -518,6 +518,7 @@
     zone('table', () => TABLE.sync(tk, { on: tk.st.on, idle: !['', 'wait'].includes(money.state) && !money.busy.size, ...(cells || {}) }));
     if (cells && (k.st.months || k.st.daily || TABLE.wants('week'))) days(k.st.months);
     zone('дни', dayMenu);
+    zone('уведомления', () => TABLE.bell(k));
   }
   function income(able) {
     const k = kit, { st } = k;

@@ -212,6 +212,33 @@
     box.setAttribute('aria-live', 'polite');
     return box;
   }
+  // То же в строке списка игр: ID виден всегда, значки ссылки и каталога появляются по наведению на строку
+  const OUT = 'M6.5 3.5H4.7c-.7 0-1.2.5-1.2 1.2v6.6c0 .7.5 1.2 1.2 1.2h6.6c.7 0 1.2-.5 1.2-1.2V9.5M9.5 3.5h3v3M12.5 3.5 7.5 8.5', DONE = 'M3.5 8.5 6.5 11.5 12.5 5';
+  function inrow(game, live) {
+    const url = 'https://yandex.ru/games/app/' + game, tip = (n, text) => { n.title = text; n.setAttribute('aria-label', text); };
+    const make = (cls, what, value, look, done) => {
+      const b = el('button', cls, ...look());
+      b.type = 'button'; tip(b, what);
+      let back = 0;
+      b.addEventListener('click', async (ev) => {
+        ev.stopPropagation();
+        const ok = await copy(value);
+        // ширина прежняя, чтобы соседние значки не сдвинулись
+        if (!b.style.width) b.style.width = b.getBoundingClientRect().width + 'px';
+        b.classList.toggle('ymp-ok', ok); b.replaceChildren(...done(ok)); tip(b, ok ? 'Скопировано' : 'Не удалось скопировать');
+        clearTimeout(back);
+        back = setTimeout(() => { b.classList.remove('ymp-ok'); b.replaceChildren(...look()); b.style.width = ''; tip(b, what); }, 1400);
+      });
+      return b;
+    };
+    const box = el('div', 'ymp ymp-gid', make('ymp-gcopy', `Скопировать ID ${game}`, game, () => [el('span', '', 'ID ' + game), icon(COPY)], (ok) => [el('span', '', ok ? 'Скопировано' : 'Не вышло')]));
+    if (live) {
+      const go = el('a', 'ymp-gopen', icon(OUT));
+      go.href = url; go.target = '_blank'; go.rel = 'noopener'; tip(go, 'Открыть в каталоге'); go.addEventListener('click', (ev) => ev.stopPropagation());
+      box.append(make('ymp-glink', 'Скопировать ссылку на игру', url, () => [icon(LINK)], (ok) => [icon(ok ? DONE : LINK)]), go);
+    }
+    return box;
+  }
   // Свёрнутое меню: карточка с названием и кнопками у картинки игры, по наведению, нажатию или с клавиатуры
   let card = null, leave = 0;
   const small = (n) => (document.documentElement.classList.contains('ymp-small') ? n?.closest?.('.game-identity-compact') : null);
@@ -264,5 +291,5 @@
     });
   }
 
-  Object.defineProperty(window, '__ympNav', { value: { sync, shares, ratings, links, learn, icon, grow, drop }, configurable: true });
+  Object.defineProperty(window, '__ympNav', { value: { sync, shares, ratings, links, learn, inrow, icon, grow, drop }, configurable: true });
 })();
