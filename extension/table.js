@@ -19,6 +19,9 @@
   // Открыли раздел с этим тестом: ответ читается без прошлого (old), и отметка об отказе уходит.
   const lost = (all, old) => all.filter((x) => x.mood === 'bad' && old?.some((o) => o[4] === x.id));
   const when = (word, v) => { const d = iso(v); return d ? word + ' ' + day(d) : ''; };
+  // У идущего теста креативов в stopped уже стоит дата, когда он закончится: закончился он, только если день прошёл или так сказано в статусе.
+  const DONE = /заверш[её]н|законч|останов|отмен|принят|finish|ended|complet|stopp|cancel|accept/i;
+  const over = (e) => !!e.stopped && (DONE.test(e.status) || !(iso(e.stopped) >= iso(Date.now())));
   const KINDS = {
     media: {
       name: T('Креативы'), one: T('A/B-тест креативов'), hash: 'abt', api: 'ab-media', ask: { page: 1, copyEnglish: true },
@@ -26,8 +29,8 @@
       all: (j) => list(j.experiments).map((e) => ({ e, id: String(e.id), title: '', text: e.status || '', mood: moodOf(e.status || '', e.statusTone) })),
       read(j, old) {
         const open = new Set((j.audiences || []).map((a) => String(a.experimentId))), all = this.all(j);
-        const live = all.filter(({ e, id }) => !e.stopped && (e.started || open.has(id)) && !DRAFT.test(e.status));
-        return [...new Set([...live, ...lost(all, old)])].map((x) => ['', x.text, x.mood === 'wait' ? when(T('подан'), x.e.created) : x.mood === 'bad' ? '' : when(T('с'), x.e.started), 0, x.id, x.mood]);
+        const live = all.filter(({ e, id }) => !over(e) && (e.started || open.has(id)) && !DRAFT.test(e.status));
+        return [...new Set([...live, ...lost(all, old)])].map((x) => ['', x.text, x.mood === 'wait' ? when(T('подан'), x.e.created) : x.mood === 'bad' ? '' : when(T('с'), x.e.started), x.mood !== 'bad' && x.e.stopped ? Date.parse(iso(x.e.stopped)) / 1000 + 86399 : 0, x.id, x.mood]);
       }
     },
     build: {
@@ -85,7 +88,7 @@
   };
   const RUN = ['media', 'build', 'promo'];
   function iso(v) {
-    const m = /^\s*(\d{1,2})\.(\d{1,2})\.(\d{4})/.exec(v || ''), t = m ? 0 : Date.parse(v);
+    const m = /^\s*(\d{1,2})\.(\d{1,2})\.(\d{4})/.exec(v || ''), t = m ? 0 : +new Date(v ?? NaN);
     return m ? [m[3], m[2].padStart(2, 0), m[1].padStart(2, 0)].join('-') : t ? new Intl.DateTimeFormat('sv-SE').format(t) : '';
   }
 
@@ -115,7 +118,8 @@
     if (!res.ok) throw Object.assign(new Error('HTTP ' + res.status), { status: res.status });
     return res.json();
   }
-  const note = (o, id, k, items) => { (o.by[id] ||= {})[k] = [Date.now(), items]; };
+  const FORM = 2;                   // как разобраны тесты и акции: записанное по-старому сразу перечитываем
+  const note = (o, id, k, items) => { (o.by[id] ||= {})[k] = [Date.now(), items, FORM]; };
 
   // ---------- что изменилось с прошлого раза ----------
   // Сравниваем свежие ответы с тем, что запомнили раньше: рейтинг, статус, тесты и акции. Записи живут две недели.
@@ -132,7 +136,7 @@
       try { const { org, read, base, log } = news; localStorage.setItem(NEWS, JSON.stringify({ ...JSON.parse(localStorage.getItem(NEWS) || '{}'), [org]: { read, base, log } })); } catch { /* нет места */ }
     }, 300);
   }
-  const say = (id, hash, text, tone) => { news.log = [{ at: Date.now(), id, hash, text, tone, r: 0 }, ...news.log].slice(0, 150); save(); };
+  const say = (id, hash, text, tone, read) => { news.log = [{ at: Date.now(), id, hash, text, tone, r: read ? 1 : 0 }, ...news.log].slice(0, 150); save(); };
   function meet(r) {
     const id = String(r.id), had = news.base[id], s = (r.statuses || []).map((x) => x.label).join(', ');
     rows.set(id, r);
@@ -148,23 +152,27 @@
       had.rate[i] = b; save();
     });
   }
-  function compare(id, k, old, fresh, j) {
+  // here: раздел открыт у пользователя. Свою же отправку на проверку он там и так видит, она новостью не считается.
+  function compare(id, k, old, fresh, j, here) {
     if (!RUN.includes(k) || !old) return;
     // записи до версии 4.20 были без номера, их узнаём по названию
     const name = (x) => KINDS[k].one + (x[0] ? ` «${x[0]}»` : ''), twin = (all, x) => all.find((y) => (x[4] && y[4] ? y[4] === x[4] : y[0] === x[0]));
-    const tell1 = (x, text, mood) => say(id, KINDS[k].hash, name(x) + ': ' + text.toLowerCase(), mood === 'bad' ? -1 : mood === 'run' ? 1 : 0);
+    const tell1 = (x, text, mood) => say(id, KINDS[k].hash, name(x) + ': ' + text.toLowerCase().replace(/^тест /, ''), mood === 'bad' ? -1 : mood === 'run' ? 1 : 0, here && mood === 'wait');
     for (const x of fresh) { const was = twin(old, x); if (!was || was[1] !== x[1]) tell1(x, x[1] || T('идёт'), x[5]); }
     for (const x of old) if (!twin(fresh, x) && x[5] !== 'bad') { const end = x[4] && KINDS[k].all(j).find((y) => y.id === x[4]); tell1(x, end && end.text && end.text !== x[1] ? end.text : T('больше не идёт'), end?.mood === 'bad' ? 'bad' : ''); }
   }
   let timer = 0;
   const again = () => { timer ||= setTimeout(() => { timer = 0; kit?.again(); }, 150); };
-  // Игры на экране первыми. Где что-то идёт, сверяем раз в час, остальные тесты и акции раз в три часа, даты два раза в день.
+  // Список открыт долго: время от времени смотрим, не пора ли что-то сверить, и сразу, когда к вкладке вернулись.
+  const wake = () => { if (!document.hidden && document.querySelector('main .games-page')) again(); };
+  setInterval(wake, HOUR / 12); document.addEventListener('visibilitychange', wake);
+  // Игры на экране первыми. Что ждёт проверки, сверяем раз в четверть часа, где что-то идёт, раз в час, остальные тесты и акции раз в три часа, даты два раза в день.
   function pull(ids) {
     const o = own, now = Date.now(), todo = [], need = [...(shown('upd') || shown('add') ? ['dates'] : []), ...RUN, ...(MET.some(shown) ? ['met'] : []), 'rev'];
     if (o.busy || now < o.halt || !ctx.idle) return;
     // у удалённой игры спрашивать нечего
     for (const id of ids) if (dead(id)) for (const [k, x] of [['dates', ['', '']], ['rev', { n: 0, total: null }], ['met', {}], ...RUN.map((r) => [r, []])]) (o.by[id] ||= {})[k] ||= [0, x];
-    for (const id of ids) if (rows.get(id)?.canOpen !== false && !dead(id)) for (const k of need) { const x = o.by[id]?.[k]; if (!x || (k === 'rev' && (x[1].total === undefined || (x[1].n && !x[1].fresh))) || (RUN.includes(k) && x[1].some((y) => !y[5])) || now - x[0] > (k === 'dates' ? 12 : k === 'rev' || x[1].length ? 1 : 3) * HOUR) todo.push([id, k]); }
+    for (const id of ids) if (rows.get(id)?.canOpen !== false && !dead(id)) for (const k of need) { const x = o.by[id]?.[k]; if (!x || (k === 'rev' && (x[1].total === undefined || (x[1].n && !x[1].fresh))) || (k === 'media' && x[2] !== FORM) || (RUN.includes(k) && x[1].some((y) => !y[5])) || now - x[0] > (k === 'dates' ? 12 : RUN.includes(k) && x[1].some((y) => y[5] === 'wait') ? 0.25 : k === 'rev' || x[1].length ? 1 : 3) * HOUR) todo.push([id, k]); }
     if (!todo.length) return;
     const late = (k) => (k === 'rev' ? 2 : k === 'met' ? 1 : 0);
     todo.sort((a, b) => late(a[1]) - late(b[1]));      // метрики и отзывы последними, чтобы не задерживать тесты и даты
@@ -198,7 +206,7 @@
     if (!k || !game || q.get('organization') !== own.org) return;
     if (['experiment', 'history', 'audience', 'region', 'command', 'creating'].some((x) => q.get(x)) || +(q.get('page') || 1) > 1) return;
     if (j.pagination?.totalItems > j.rows?.length) { if (own.by[game]) delete own.by[game][k]; return; }
-    try { note(own, game, k, KINDS[k].read(j)); keep(); } catch { /* незнакомый ответ */ }
+    try { const old = own.by[game]?.[k]?.[1], fresh = KINDS[k].read(j); compare(game, k, old, fresh, j, true); note(own, game, k, fresh); keep(); again(); } catch { /* незнакомый ответ */ }
   }
   // Новые отзывы одной игры для её меню. Открыли раздел: всё, что в нём есть, больше не новое.
   const tried = new Map();
