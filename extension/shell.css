@@ -355,8 +355,8 @@ html:lang(en) .games-table[data-ymp-none]::after { content: "No games match the 
 .ymp-hide [data-qa="finance-income-table"] td:not(:first-child)::after { content: "•••"; font-size: 14px; color: var(--pe-sub); }
 
 /* ---------- рейтинг: одна и та же плашка в списке, и на панели управления ---------- */
-body.g-root { --rl: #f8e2df; --rlt: #a5352a; --rm: #f5ebcd; --rmt: #7a570a; --rg: #dbefdf; --rgt: #1f6b35; --rt: #27803f; }
-body.g-root_theme_dark { --rl: #46292a; --rlt: #f0a49c; --rm: #3f361f; --rmt: #e2c272; --rg: #203c2a; --rgt: #8bd3a0; --rt: #27803f; }
+body.g-root { --rl: #f8e2df; --rlt: #a5352a; --rm: #f5ebcd; --rmt: #7a570a; --rg: #dbefdf; --rgt: #1f6b35; --ri: #dde8f9; --rit: #2b559c; --rt: #27803f; }
+body.g-root_theme_dark { --rl: #46292a; --rlt: #f0a49c; --rm: #3f361f; --rmt: #e2c272; --rg: #203c2a; --rgt: #8bd3a0; --ri: #23344f; --rit: #9dc0f2; --rt: #27803f; }
 html.ymp-flip *, html.ymp-flip *::before, html.ymp-flip *::after { transition: none !important; }
 .ymp-shell main .g-label[data-ymp-rate] { transition: none; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; min-width: 34px; height: 24px; padding: 0 7px; border-radius: 7px; font-size: 14px; line-height: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
 /* у консоли текст внутри плашки прижат к левому краю своего блока */

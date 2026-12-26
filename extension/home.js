@@ -530,15 +530,16 @@
     const page = document.querySelector('main .games-page'), row = page?.querySelector('.games-filters')?.parentElement, old = document.querySelector('.ymp-money');
     const on = !!(able && st.on && row && sess);
     if (on) fresh();
-    const show = on && ['wait', 'ready', 'fail'].includes(money.state), got = show && money.state === 'ready';
+    // виджет можно убрать совсем, столбцам таблицы доход всё равно нужен
+    const got = on && money.state === 'ready', show = on && st.money !== false && ['wait', 'ready', 'fail'].includes(money.state), wide = got && show && st.months;
     if (old && (!show || old.parentElement !== row)) old.remove();
     const year = document.querySelector('.games-page .ymp-year:not([data-bye])');
-    if (year && !got) year.remove(); else if (year && !st.months) NAV.drop(year);
+    if (year && !got) year.remove(); else if (year && !wide) NAV.drop(year);
     if (got) pull();
     const ps = got ? chosen() : [], s = !got ? {} : st.daily ? dayView() : sumOf(ps), more = s.days ? [s.name, s.left, s.before, s.soon, JSON.stringify(st.days)].join() : '';
     // график рисуем целиком, когда пришли все месяцы, чтобы кнопка под курсором не менялась на ходу
     if (show) k.place(row, '.ymp-money', [money.state, more, money.stuck, money.at, ...ps, s.wait, s.total, s.lost, st.hide, st.months, money.by.size >= money.list.length].join('|'), () => chip(ps, s), (n) => row.append(n));
-    if (got && st.months) { document.querySelector('.ymp-year[data-bye]')?.remove(); const node = k.place(row.parentElement, '.ymp-year', [money.at, more, s.wait, s.total, s.lost, ...ps, money.by.size, sumOf(money.list.filter((p) => money.by.has(p))).total, st.hide, money.asking, money.days?.at, today()].join('|'), () => months(ps, s), (n) => row.after(n)); if (!year) NAV.grow(node); }
+    if (wide) { document.querySelector('.ymp-year[data-bye]')?.remove(); const node = k.place(row.parentElement, '.ymp-year', [money.at, more, s.wait, s.total, s.lost, ...ps, money.by.size, sumOf(money.list.filter((p) => money.by.has(p))).total, st.hide, money.asking, money.days?.at, today()].join('|'), () => months(ps, s), (n) => row.after(n)); if (!year) NAV.grow(node); }
     return got ? cells(s) : null;
   }
 

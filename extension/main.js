@@ -13,7 +13,7 @@
   const TREE = [...Object.entries(VIEWS), ['purchases', T('Покупки')]];   // подпункты «Метрик» в левом меню
   const SALES = ['purchases', 'purchase-report', 'transactions'];   // родные вкладки, где одни суммы
   const OWN_TABS = ['game', 'performance', 'adv'];   // родные вкладки, вместо содержимого которых показываем своё
-  let st = { on: true, theme: null, hide: false, months: false, span: 1, sort: null, cols: {}, pack: 'base', packs: {}, mine: [], prior: null, pick: null, daily: false, days: 30, period: 30, view: 'overview', metric: 'players', prev: true, smooth: null, marks: true, tree: true };
+  let st = { on: true, theme: null, hide: false, money: true, bell: true, months: false, span: 1, sort: null, cols: {}, pack: 'base', packs: {}, mine: [], prior: null, pick: null, daily: false, days: 30, period: 30, view: 'overview', metric: 'players', prev: true, smooth: null, marks: true, tree: true };
   try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* пусто */ }
   if (st.dark) st.theme = 'dark';   // так тема хранилась до версии 4.2
   if (st.rank) st.sort = { by: 'inc', dir: -1 };   // до версии 4.13 сортировать можно было только по доходу
@@ -750,7 +750,22 @@
     e ? btn({ class: 'ymp-link', onclick: () => load(req) }, T('Повторить')) : null, btn({ class: 'ymp-link', onclick: () => set({ on: false }) }, T('Открыть вид Яндекса')))));
   let shown = '', stamp = 0, since = 0;          // stamp растёт при каждом явном изменении состояния
   const render = () => { stamp++; safeSync(); };
-  const safeSync = () => { GUARD.zone('sync', sync); GUARD.watch(); };
+  const safeSync = () => { GUARD.zone('sync', sync); GUARD.watch(); share(); };
+
+  // окошко у значка расширения (panel.js) показывает и меняет эти же настройки, передаёт их bridge.js
+  let told = '';
+  function share(force) {
+    const c = document.body?.classList, x = JSON.stringify({ on: st.on, money: st.money !== false, bell: st.bell !== false, theme: st.theme || (!c?.contains('g-root') ? null : c.contains('g-root_theme_dark') ? 'dark' : 'light'), lang: T.en ? 'en' : 'ru' });
+    if (x !== told || force) dispatchEvent(new CustomEvent('ymp-state', { detail: told = x }));
+  }
+  addEventListener('ymp-ask', () => share(true));
+  addEventListener('ymp-set', (e) => {
+    let x = {};
+    try { x = JSON.parse(e.detail) || {}; } catch { return; }
+    const patch = Object.fromEntries(['on', 'money', 'bell'].filter((k) => typeof x[k] === 'boolean').map((k) => [k, x[k]]));
+    if (['auto', 'light', 'dark'].includes(x.theme)) patch.theme = x.theme;
+    if (Object.keys(patch).length) set(patch);
+  });
 
   // окошко под кнопкой: одно на всех, у каждого списка своё содержимое
   function pop(id, label, sig, side, make) {

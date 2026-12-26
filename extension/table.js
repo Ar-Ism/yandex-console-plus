@@ -15,6 +15,10 @@
   // Как дела у теста или акции: bad не приняли, wait ждёт проверки, soon ещё не началось, run идёт. Слова точнее цвета: у «Ожидает запуска» и «Ожидает проверки» он один.
   const MOODS = ['bad', 'wait', 'run', 'soon'];
   const moodOf = (text, tone) => (/отклон|отказ|не\s?принят|не прош|reject|declin/i.test(text) ? 'bad' : /заплан|ожида\S* (запуск|начал|старт)|schedul/i.test(text) ? 'soon' : /провер|модерац|ожида|рассм|review|moderat|check|pending|wait/i.test(text) ? 'wait' : tone === 'danger' ? 'bad' : tone === 'warning' ? 'wait' : 'run');
+  // Цвет как у самой консоли, она присылает его вместе со статусом: идущий тест синий, законченный зелёный, у акций идущая зелёная, запланированная синяя.
+  // Не прислала или это запись прошлой версии: узнаём по словам.
+  const HUES = { danger: 'bad', warning: 'wait', info: 'info', success: 'good' }, PROMO = { active: 'success', published: 'success', scheduled: 'info', checking: 'warning', rejected: 'danger' };
+  const hueOf = (k, text, mood, tone) => (mood === 'bad' ? 'bad' : HUES[tone] || (/больше не|останов|no longer|stopp/i.test(text) ? 'soon' : /заверш[её]н|законч|finish|ended|complet/i.test(text) ? (k === 'promo' ? 'soon' : 'good') : mood === 'run' ? (k === 'promo' ? 'good' : 'info') : k === 'promo' && mood === 'soon' ? 'info' : mood));
   // Отказ показываем, только если тест на наших глазах был живым: старые отказы из истории не всплывают.
   // Открыли раздел с этим тестом: ответ читается без прошлого (old), и отметка об отказе уходит.
   const lost = (all, old) => all.filter((x) => x.mood === 'bad' && old?.some((o) => o[4] === x.id));
@@ -26,29 +30,29 @@
     media: {
       name: T('Креативы'), one: T('A/B-тест креативов'), hash: 'abt', api: 'ab-media', ask: { page: 1, copyEnglish: true },
       icon: 'M3.5 3h9a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM2.5 11l3-3 2.3 2.3 1.9-1.9 3.8 3.8M10.6 6h.01',
-      all: (j) => list(j.experiments).map((e) => ({ e, id: String(e.id), title: '', text: e.status || '', mood: moodOf(e.status || '', e.statusTone) })),
+      all: (j) => list(j.experiments).map((e) => ({ e, id: String(e.id), title: '', text: e.status || '', mood: moodOf(e.status || '', e.statusTone), tone: e.statusTone })),
       read(j, old) {
         const open = new Set((j.audiences || []).map((a) => String(a.experimentId))), all = this.all(j);
         const live = all.filter(({ e, id }) => !over(e) && (e.started || open.has(id)) && !DRAFT.test(e.status));
-        return [...new Set([...live, ...lost(all, old)])].map((x) => ['', x.text, x.mood === 'wait' ? when(T('подан'), x.e.created) : x.mood === 'bad' ? '' : when(T('с'), x.e.started), x.mood !== 'bad' && x.e.stopped ? Date.parse(iso(x.e.stopped)) / 1000 + 86399 : 0, x.id, x.mood]);
+        return [...new Set([...live, ...lost(all, old)])].map((x) => ['', x.text, x.mood === 'wait' ? when(T('подан'), x.e.created) : x.mood === 'bad' ? '' : when(T('с'), x.e.started), x.mood !== 'bad' && x.e.stopped ? Date.parse(iso(x.e.stopped)) / 1000 + 86399 : 0, x.id, x.mood, hueOf('media', x.text, x.mood, x.tone)]);
       }
     },
     build: {
       name: T('Сборки'), one: T('A/B-тест сборки'), hash: 'build-exp', api: 'ab-build', ask: { presentation: 'admin-actions', page: 1 },
       icon: 'M8 1.8 13.5 4.9v6.2L8 14.2 2.5 11.1V4.9ZM2.5 4.9 8 8l5.5-3.1M8 8v6.2',
-      all: (j) => list(j.experiments).map((e) => ({ e, id: String(e.id), title: e.title || '', text: e.status || '', mood: moodOf(e.status || '', e.tone) })),
+      all: (j) => list(j.experiments).map((e) => ({ e, id: String(e.id), title: e.title || '', text: e.status || '', mood: moodOf(e.status || '', e.tone), tone: e.tone })),
       read(j, old) {
         const all = this.all(j), id = j.activeId ? String(j.activeId) : '', on = id ? all.find((x) => x.id === id) || { e: {}, id, title: '', text: '', mood: 'run' } : null;
-        return [...new Set([...(on && !DRAFT.test(on.text) ? [on] : []), ...lost(all, old)])].map((x) => [x.title, x.text, x.mood === 'wait' ? when(T('подан'), x.e.created) : '', 0, x.id, x.mood]);
+        return [...new Set([...(on && !DRAFT.test(on.text) ? [on] : []), ...lost(all, old)])].map((x) => [x.title, x.text, x.mood === 'wait' ? when(T('подан'), x.e.created) : '', 0, x.id, x.mood, hueOf('build', x.text, x.mood, x.tone)]);
       }
     },
     promo: {
       name: T('Акции'), one: T('Акция'), hash: 'promos', api: 'game-promos', ask: { pageSize: 50 },
       icon: 'M8.4 2.5h4.1a1 1 0 0 1 1 1v4.1L7.7 13.4a1 1 0 0 1-1.4 0L2.6 9.7a1 1 0 0 1 0-1.4ZM10.8 5.2h.01',
-      all: (j) => list(j.rows).map((e) => ({ e, id: String(e.id), title: e.title || '', text: e.statusLabel || '', mood: { rejected: 'bad', checking: 'wait' }[e.status] || (e.status === 'scheduled' || e.startTime > now() ? 'soon' : 'run') })),
+      all: (j) => list(j.rows).map((e) => ({ e, id: String(e.id), title: e.title || '', text: e.statusLabel || '', mood: { rejected: 'bad', checking: 'wait' }[e.status] || (e.status === 'scheduled' || e.startTime > now() ? 'soon' : 'run'), tone: PROMO[e.status] })),
       read(j, old) {
         const all = this.all(j);
-        return [...new Set([...all.filter((x) => LIVE.includes(x.e.status)), ...lost(all, old)])].map((x) => [x.title, x.text, x.mood === 'soon' && x.e.startTime ? T('с ') + day(new Date(x.e.startTime * 1000).toISOString()) : '', x.mood === 'bad' ? 0 : x.e.endTime || 0, x.id, x.mood]);
+        return [...new Set([...all.filter((x) => LIVE.includes(x.e.status)), ...lost(all, old)])].map((x) => [x.title, x.text, x.mood === 'soon' && x.e.startTime ? T('с ') + day(new Date(x.e.startTime * 1000).toISOString()) : '', x.mood === 'bad' ? 0 : x.e.endTime || 0, x.id, x.mood, hueOf('promo', x.text, x.mood, x.tone)]);
       }
     },
     dates: {
@@ -136,7 +140,7 @@
       try { const { org, read, base, log } = news; localStorage.setItem(NEWS, JSON.stringify({ ...JSON.parse(localStorage.getItem(NEWS) || '{}'), [org]: { read, base, log } })); } catch { /* нет места */ }
     }, 300);
   }
-  const say = (id, hash, text, tone, read) => { news.log = [{ at: Date.now(), id, hash, text, tone, r: read ? 1 : 0 }, ...news.log].slice(0, 150); save(); };
+  const say = (id, hash, text, tone, read, hue) => { news.log = [{ at: Date.now(), id, hash, text, tone, r: read || kit?.st.bell === false ? 1 : 0, ...(hue ? { hue } : {}) }, ...news.log].slice(0, 150); save(); };
   function meet(r) {
     const id = String(r.id), had = news.base[id], s = (r.statuses || []).map((x) => x.label).join(', ');
     rows.set(id, r);
@@ -157,15 +161,15 @@
     if (!RUN.includes(k) || !old) return;
     // записи до версии 4.20 были без номера, их узнаём по названию
     const name = (x) => KINDS[k].one + (x[0] ? ` «${x[0]}»` : ''), twin = (all, x) => all.find((y) => (x[4] && y[4] ? y[4] === x[4] : y[0] === x[0]));
-    const tell1 = (x, text, mood) => say(id, KINDS[k].hash, name(x) + ': ' + text.toLowerCase().replace(/^тест /, ''), mood === 'bad' ? -1 : mood === 'run' ? 1 : 0, here && mood === 'wait');
-    for (const x of fresh) { const was = twin(old, x); if (!was || was[1] !== x[1]) tell1(x, x[1] || T('идёт'), x[5]); }
-    for (const x of old) if (!twin(fresh, x) && x[5] !== 'bad') { const end = x[4] && KINDS[k].all(j).find((y) => y.id === x[4]); tell1(x, end && end.text && end.text !== x[1] ? end.text : T('больше не идёт'), end?.mood === 'bad' ? 'bad' : ''); }
+    const tell1 = (x, text, mood, tone) => say(id, KINDS[k].hash, name(x) + ': ' + text.toLowerCase().replace(/^тест /, ''), mood === 'bad' ? -1 : mood === 'run' ? 1 : 0, here && mood === 'wait', hueOf(k, text, mood, tone));
+    for (const x of fresh) { const was = twin(old, x); if (!was || was[1] !== x[1]) tell1(x, x[1] || T('идёт'), x[5], { bad: 'danger', wait: 'warning', info: 'info', good: 'success' }[x[6]]); }
+    for (const x of old) if (!twin(fresh, x) && x[5] !== 'bad') { const end = x[4] && KINDS[k].all(j).find((y) => y.id === x[4]); tell1(x, end && end.text && end.text !== x[1] ? end.text : T('больше не идёт'), end?.mood === 'bad' ? 'bad' : '', end?.text !== x[1] ? end?.tone : ''); }
   }
   let timer = 0;
   const again = () => { timer ||= setTimeout(() => { timer = 0; kit?.again(); }, 150); };
   // Список открыт долго: время от времени смотрим, не пора ли что-то сверить, и сразу, когда к вкладке вернулись.
   const wake = () => { if (!document.hidden && document.querySelector('main .games-page')) again(); };
-  setInterval(wake, HOUR / 12); document.addEventListener('visibilitychange', wake);
+  setInterval(() => { if (kit?.st.bell !== false) wake(); }, HOUR / 12); document.addEventListener('visibilitychange', wake);
   // Игры на экране первыми. Что ждёт проверки, сверяем раз в четверть часа, где что-то идёт, раз в час, остальные тесты и акции раз в три часа, даты два раза в день.
   function pull(ids) {
     const o = own, now = Date.now(), todo = [], need = [...(shown('upd') || shown('add') ? ['dates'] : []), ...RUN, ...(MET.some(shown) ? ['met'] : []), 'rev'];
@@ -549,7 +553,7 @@
   }
   const tell = (id, k) => items(id, k).map(([title, status, more, end]) => [KINDS[k].one + (title ? ` «${title}»` : ''), [status, more, end ? T('до ') + day(new Date(end * 1000).toISOString()) : ''].filter(Boolean).join(', ')].filter(Boolean).join(': ')).join('\n');
   // Цвет значка: важнее то, что требует внимания
-  const mood = (x) => x[5] || moodOf(x[1] || ''), worst = (id, k) => MOODS.find((m) => items(id, k).some((x) => mood(x) === m)) || 'run';
+  const mood = (x) => x[5] || moodOf(x[1] || ''), hue = (k, x) => x[6] || hueOf(k, x[1] || '', mood(x)), worst = (id, k) => { const all = items(id, k); return hue(k, MOODS.map((m) => all.find((x) => mood(x) === m)).find(Boolean) || all[0]); };
   // Карточка у значков: всё, что идёт у игры, словами. Появляется по наведению и с клавиатуры, сама мышь не ловит.
   let hint = null, soon = 0;
   function shut() { clearTimeout(soon); soon = 0; hint?.remove(); hint = null; }
@@ -557,7 +561,7 @@
     const id = at.dataset.id, all = kinds(id).flatMap((k) => items(id, k).map((x) => [k, x]));
     if (!at.isConnected || !all.length) return;
     shut();
-    hint = h('div', { class: 'ymp ymp-runcard', role: 'tooltip' }, all.slice(0, 6).map(([k, x]) => h('div', { class: 'ymp-s-' + mood(x) }, h('span', { class: 'ymp-run' }, NAV.icon(KINDS[k].icon)),
+    hint = h('div', { class: 'ymp ymp-runcard', role: 'tooltip' }, all.slice(0, 6).map(([k, x]) => h('div', { class: 'ymp-s-' + hue(k, x) }, h('span', { class: 'ymp-run' }, NAV.icon(KINDS[k].icon)),
       h('span', {}, h('b', {}, KINDS[k].one + (x[0] ? ` «${x[0]}»` : '')), h('span', { class: 'ymp-mut' }, h('i', {}, x[1] || T('Идёт')), [x[2], x[3] ? T('до ') + day(new Date(x[3] * 1000).toISOString()) : ''].filter(Boolean).map((v) => ', ' + v).join(''))))));
     hint.ympAt = at;
     document.body.append(hint);
@@ -893,8 +897,9 @@
   const lookOf = (x) => {
     const kind = feedOf(x), text = x.text.slice(x.text.indexOf(': ') + 2);
     if (kind === 'rev') return [TALK, 'soon'];
-    const mood = x.tone > 0 ? 'run' : x.tone < 0 || /исправл|changes needed/i.test(text) ? 'bad' : kind === 'rate' || /больше не|заверш|законч|останов|снят|архив|удал|чернов|no longer|finish|ended|stopp|unpublish|archiv|delet|draft/i.test(text) ? 'soon' : moodOf(text);
-    return [kind === 'run' ? KINDS[RUN.find((k) => KINDS[k].hash === x.hash)]?.icon || PAPER : kind === 'rate' ? STAR : PAPER, mood];
+    if (kind === 'run') { const k = RUN.find((v) => KINDS[v].hash === x.hash); return [KINDS[k]?.icon || PAPER, x.hue || hueOf(k, text, x.tone < 0 ? 'bad' : x.tone > 0 ? 'run' : moodOf(text))]; }
+    const mood = x.tone > 0 ? 'good' : x.tone < 0 || /исправл|changes needed/i.test(text) ? 'bad' : kind === 'rate' || /больше не|заверш|законч|останов|снят|архив|удал|чернов|no longer|finish|ended|stopp|unpublish|archiv|delet|draft/i.test(text) ? 'soon' : moodOf(text);
+    return [kind === 'rate' ? STAR : PAPER, mood === 'run' ? 'good' : mood];
   };
   // Открыли ленту: всё прочитано, число сразу уходит. Точки у нового (glow) остаются, пока лента открыта.
   let kindNow = '', gameNow = '', took = new Set(), glow = new Set();
@@ -925,8 +930,8 @@
   function bell(k) {
     const context = document.querySelector('.topbar .header-context'), gear = document.querySelector('.topbar .ymp-gear'), had = document.querySelector('.ymp-bell');
     const old = () => { had?.remove(); document.querySelectorAll('#ymp-bell, #ymp-bellgame').forEach((n) => n.remove()); };
-    if (!k.st.on || !sess || !(context?.getClientRects().length || gear)) { old(); return; }
     kit ||= k; ({ h, btn } = k);
+    if (!k.st.on || k.st.bell === false || !sess || !(context?.getClientRects().length || gear)) { old(); return; }
     gather();
     const all = news.log.filter((x) => nameOf(x.id)), fresh = all.filter((x) => !x.r).length, name = T('Уведомления') + (fresh ? T(', новых: ') + fresh : '');
     // без названия студии (на телефоне) колокольчик стоит у шестерёнки

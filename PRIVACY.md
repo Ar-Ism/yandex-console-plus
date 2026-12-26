@@ -10,6 +10,8 @@
 
 Расширение работает только на страницах `games.yandex.ru/console` и `games.yandex.com/console`. Оно показывает то, что консоль уже отдаёт вашей учётной записи: список игр, статусы, метрики, доход, рейтинги, тесты, акции и отзывы игроков. За этими данными оно обращается только к самой консоли.
 
+На других сайтах оно ничего не читает: там по нажатию на значок только появляется окошко с переключателями.
+
 Пароли, платёжные реквизиты и историю посещений других сайтов оно не читает.
 
 ## Что хранится в вашем браузере
@@ -18,7 +20,7 @@
 - загруженные метрики и доход, чтобы страницы открывались быстрее;
 - сведения об играх и недавние уведомления, в том числе тексты новых отзывов без имён авторов.
 
-Всё это лежит в хранилище сайта консоли на вашем компьютере.
+Всё это лежит в хранилище сайта консоли на вашем компьютере. Положения переключателей из окошка у значка расширение хранит ещё и у себя, они удаляются вместе с ним.
 
 ## Кому передаются данные
 
@@ -32,7 +34,7 @@
 
 Напишите в [Issues](https://github.com/Ar-Ism/yandex-console-plus/issues). Если что-то на этой странице изменится, правки будут видны в её истории.
 
-Обновлено 25 декабря 2026 года.
+Обновлено 26 декабря 2026 года.
 
 ---
 
@@ -46,6 +48,8 @@ Applies to “Console Plus for Yandex Games”, also published as “Яндек�
 
 The extension works only on `games.yandex.ru/console` and `games.yandex.com/console`. It shows what the console already returns to your account: games, statuses, metrics, revenue, ratings, tests, promos and player reviews. It requests this data only from the console itself.
 
+It reads nothing on other sites: clicking the icon there only shows a small window with switches.
+
 It does not read passwords, payment details or your browsing history.
 
 ## What is stored in your browser
@@ -54,7 +58,7 @@ It does not read passwords, payment details or your browsing history.
 - loaded metrics and revenue, so that pages open faster;
 - game details and recent notifications, including the text of new reviews without author names.
 
-All of this stays in the console site storage on your computer.
+All of this stays in the console site storage on your computer. The extension also keeps the switches of its small window in its own storage, which is deleted together with it.
 
 ## Who receives the data
 
@@ -68,4 +72,4 @@ Remove the extension, then clear the site data of `games.yandex.ru` or `games.ya
 
 Open an [issue](https://github.com/Ar-Ism/yandex-console-plus/issues). Any changes to this page are visible in its history.
 
-Updated December 25, 2026.
+Updated December 26, 2026.

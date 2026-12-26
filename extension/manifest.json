@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Яндекс Консоль Плюс",
-  "version": "4.21.1",
+  "version": "4.22.0",
   "description": "Чистое оформление всех страниц консоли, доход рядом с играми и понятные метрики.",
   "minimum_chrome_version": "117",
   "icons": {
@@ -9,6 +9,14 @@
     "32": "icons/32.png",
     "48": "icons/48.png",
     "128": "icons/128.png"
+  },
+  "permissions": [
+    "activeTab",
+    "scripting"
+  ],
+  "action": {},
+  "background": {
+    "service_worker": "background.js"
   },
   "content_scripts": [
     {
@@ -31,6 +39,16 @@
       ],
       "run_at": "document_start",
       "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://games.yandex.ru/console/*",
+        "https://games.yandex.com/console/*"
+      ],
+      "js": [
+        "bridge.js"
+      ],
+      "run_at": "document_start"
     }
   ]
 }

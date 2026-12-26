@@ -241,7 +241,7 @@ button.ymp-only.ymp[aria-pressed=true]:hover { background: var(--pe-pick-hover);
 :is(.ymp-only, .ymp-opt, .ymp-run) svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 .ymp-runs { display: flex; gap: 6px; }
 /* рисунок говорит, что это, цвет, как дела: те же цвета, что у рейтинга и статуса игры */
-.ymp-s-bad { --sb: var(--rl); --st: var(--rlt); } .ymp-s-wait { --sb: var(--rm); --st: var(--rmt); } .ymp-s-run { --sb: var(--rg); --st: var(--rgt); } .ymp-s-soon { --sb: var(--pe-fill); --st: var(--pe-sub); }
+.ymp-s-bad { --sb: var(--rl); --st: var(--rlt); } .ymp-s-wait { --sb: var(--rm); --st: var(--rmt); } .ymp-s-good { --sb: var(--rg); --st: var(--rgt); } .ymp-s-info { --sb: var(--ri); --st: var(--rit); } .ymp-s-soon { --sb: var(--pe-fill); --st: var(--pe-sub); }
 .ymp-run { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 8px; background: var(--sb); }
 .ymp .ymp-run, a.ymp-run { color: var(--st); } a.ymp-run { transition: background-color .15s; }
 a.ymp-run:hover { background: color-mix(in srgb, var(--st) 18%, var(--sb)); }
